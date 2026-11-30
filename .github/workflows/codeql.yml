@@ -10,11 +10,25 @@ name: CodeQL
 #
 # Path gating is per language and sits on the steps, not on the job or the
 # matrix: `matrix` is not available in a job `if`, and a matrix entry that
-# is dropped never reports, so its required check hangs on "Expected". A
-# gated job runs checkout, skips the rest, and reports success. The rule is
-# fail open: a step runs unless its language output is exactly 'false', so
-# an empty output (push, schedule, or a failed `changes` job) runs every
-# language.
+# is dropped never reports, so its required check hangs on "Expected".
+#
+# Every pull request must upload every category main has. Code scanning
+# compares a pull request with its base (the stack base for a stacked pull
+# request) one configuration at a time, keyed by analysis key
+# (`<workflow path>:<job>`) and category. A category main has and the pull
+# request lacks shows as "N configurations not found": the `CodeQL` check
+# goes neutral and the main ruleset's code-scanning rule holds the merge
+# ("Code scanning is waiting for results from CodeQL"). So a gated
+# language does not just skip: it re-uploads main's analysis for its
+# category (`reuse`), downloaded as SARIF through the code scanning API.
+# The pull request's own diff leaves that language's files alone, so
+# against main it adds and fixes nothing for it. In a stack, a lower layer
+# that did change them analyzes them itself (see `changes`).
+#
+# The rule is fail open: a language is analyzed unless its gate output is
+# exactly 'false' AND main's analysis for it was found and downloaded. An
+# empty output (push, schedule, or a failed `changes` job) or any API
+# failure runs the real analysis.
 on:
   pull_request:
     branches: [main]
@@ -32,15 +46,16 @@ permissions:
 
 jobs:
   # Path filters from .github/filters.yml (the codeql_* keys), one output per
-  # language. In a stacked pull request every output is 'true' on the top
-  # layer and on the lowest unmerged layer (the same two layers pr.yml
-  # tests in full, for the same reasons). On every other layer only
-  # `actions` is 'true': the main ruleset's code-scanning rule needs a
-  # CodeQL upload on every pull request in the stack (each layer is
-  # evaluated against the stack base, and a stack merge is atomic), and
-  # the actions analysis is the one that needs no build. The stack object
-  # is logged because the webhook docs only list it on the `stacked`
-  # action.
+  # language. Every pull request, stacked or not, scans the languages its own
+  # diff touches and reuses main's analysis for the rest. In a stack the
+  # pull request files API lists a layer's own diff against the layer below,
+  # so each layer scans the languages it changed. That is enough: the layer
+  # that changes a language is analyzed on a tree holding every layer below
+  # it, against main, and a layer cannot merge unless every layer below it
+  # passes. No layer is forced to analyze languages it did not touch (unlike
+  # pr.yml's tests, whose result on the top layer is the integration test of
+  # the whole stack). The stack object is logged because the webhook docs
+  # only list it on the `stacked` action.
   changes:
     name: Changed paths
     if: github.event_name == 'pull_request'
@@ -50,11 +65,11 @@ jobs:
       pull-requests: read
     timeout-minutes: 2
     outputs:
-      actions: ${{ steps.gate.outputs.actions }}
-      c-cpp: ${{ steps.gate.outputs.c-cpp }}
-      go: ${{ steps.gate.outputs.go }}
-      python: ${{ steps.gate.outputs.python }}
-      javascript-typescript: ${{ steps.gate.outputs.javascript-typescript }}
+      actions: ${{ steps.filter.outputs.codeql_actions }}
+      c-cpp: ${{ steps.filter.outputs.codeql_c_cpp }}
+      go: ${{ steps.filter.outputs.codeql_go }}
+      python: ${{ steps.filter.outputs.codeql_python }}
+      javascript-typescript: ${{ steps.filter.outputs.codeql_js }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -64,38 +79,10 @@ jobs:
           filters: .github/filters.yml
           predicate-quantifier: some-with-excludes
 
-      - name: Apply stack gate
-        id: gate
+      - name: Log stack
         env:
           STACK: ${{ toJSON(github.event.pull_request.stack) }}
-          BASE: ${{ github.event.pull_request.base.ref }}
-          F_ACTIONS: ${{ steps.filter.outputs.codeql_actions }}
-          F_C_CPP: ${{ steps.filter.outputs.codeql_c_cpp }}
-          F_GO: ${{ steps.filter.outputs.codeql_go }}
-          F_PYTHON: ${{ steps.filter.outputs.codeql_python }}
-          F_JS: ${{ steps.filter.outputs.codeql_js }}
-        run: |
-          echo "stack=$STACK"
-          # none: not in a stack, use the path filter. full: the top layer
-          # or the lowest unmerged layer, force on. below: force off,
-          # except actions, which every layer uploads for the ruleset.
-          pos=$(jq -nr --argjson s "$STACK" --arg base "$BASE" \
-            'if $s == null then "none" elif $s.position == $s.size or $s.base.ref == $base then "full" else "below" end')
-          echo "stack_position=$pos"
-          gate() {
-            case "$pos" in
-              full) echo "$1=true" ;;
-              below) echo "$1=false" ;;
-              *) echo "$1=$2" ;;
-            esac
-          }
-          {
-            case "$pos" in none) gate actions "$F_ACTIONS" ;; *) echo "actions=true" ;; esac
-            gate c-cpp "$F_C_CPP"
-            gate go "$F_GO"
-            gate python "$F_PYTHON"
-            gate javascript-typescript "$F_JS"
-          } | tee -a "$GITHUB_OUTPUT"
+        run: echo "stack=$STACK"
 
   analyze:
     name: Analyze (${{ matrix.language }})
@@ -142,17 +129,71 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # Decides `analyze` or `reuse` for this language. `reuse` only when the
+      # path gate is exactly 'false' and main's analysis for this category
+      # was downloaded; anything else analyzes. Main's analysis is matched
+      # on analysis key and category, the same keys code scanning compares
+      # on, so a leftover default-setup analysis for the category is never
+      # picked. It prefers the analysis of the commit the pull request is
+      # compared with (the stack base sha, else the base sha) and falls back
+      # to main's newest, which is the one code scanning reads when the
+      # exact commit has none.
+      - name: Plan CodeQL run
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GATE: ${{ needs.changes.outputs[matrix.language] }}
+          CATEGORY: /language:${{ matrix.language }}
+          BASE_REF: ${{ github.event.pull_request.stack.base.ref || github.event.pull_request.base.ref }}
+          BASE_SHA: ${{ github.event.pull_request.stack.base.sha || github.event.pull_request.base.sha }}
+          SARIF: ${{ runner.temp }}/codeql-baseline/${{ matrix.language }}.sarif
+        run: |
+          analyze() { echo "mode=analyze" | tee -a "$GITHUB_OUTPUT"; exit 0; }
+          [ "$GATE" = "false" ] || analyze
+          # GITHUB_WORKFLOW_REF is owner/repo/<path>@<ref>.
+          wf="${GITHUB_WORKFLOW_REF#"$GITHUB_REPOSITORY"/}"
+          key="${wf%%@*}:${GITHUB_JOB}"
+          echo "analysis_key=$key category=$CATEGORY base=$BASE_REF@$BASE_SHA"
+          id=""
+          for page in 1 2 3; do
+            list=$(gh api -X GET "repos/$GITHUB_REPOSITORY/code-scanning/analyses" \
+              -f ref="refs/heads/$BASE_REF" -f tool_name=CodeQL \
+              -F per_page=100 -F page="$page") || {
+              echo "::warning::Listing main's analyses failed; analyzing ${{ matrix.language }}."
+              analyze
+            }
+            # Newest first. An exact commit match wins over the newest.
+            id=$(jq -r --arg key "$key" --arg cat "$CATEGORY" --arg sha "$BASE_SHA" '
+              [ .[] | select(.analysis_key == $key and ((.category // "") | rtrimstr("/")) == $cat and .error == "") ]
+              | (map(select(.commit_sha == $sha)) + .) | first | .id // empty' <<<"$list") || id=
+            [ -n "$id" ] && break
+            [ "$(jq length <<<"$list")" -lt 100 ] && break
+          done
+          if [ -z "$id" ]; then
+            echo "::notice::No analysis for $CATEGORY on $BASE_REF; analyzing ${{ matrix.language }}."
+            analyze
+          fi
+          mkdir -p "$(dirname "$SARIF")"
+          gh api -H "Accept: application/sarif+json" \
+            "repos/$GITHUB_REPOSITORY/code-scanning/analyses/$id" > "$SARIF" \
+            && jq -e '.runs | length > 0' "$SARIF" >/dev/null || {
+              echo "::warning::Downloading analysis $id failed; analyzing ${{ matrix.language }}."
+              analyze
+            }
+          echo "Reusing analysis $id from $BASE_REF for $CATEGORY."
+          { echo "mode=reuse"; echo "sarif=$SARIF"; } | tee -a "$GITHUB_OUTPUT"
+
       # The module does not compile without the go:embed binaries and bpf2go
       # bindings. Built here, not restored from pr.yml's artifact, because
       # artifacts do not cross workflow runs. Before init: the action runs
       # setup-go, and a setup-go after init puts the real `go` ahead of the
       # CodeQL tracing wrapper on PATH, so no Go source is extracted.
       - name: Build embedded control plane binaries
-        if: matrix.language == 'go' && needs.changes.outputs.go != 'false'
+        if: matrix.language == 'go' && steps.plan.outputs.mode == 'analyze'
         uses: ./.github/actions/build-controlplane-binaries
 
       - name: Initialize CodeQL
-        if: needs.changes.outputs[matrix.language] != 'false'
+        if: steps.plan.outputs.mode == 'analyze'
         uses: github/codeql-action/init@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
         with:
           languages: ${{ matrix.language }}
@@ -160,11 +201,20 @@ jobs:
           config: ${{ matrix.config }}
 
       - name: Build Go module
-        if: matrix.language == 'go' && needs.changes.outputs.go != 'false'
+        if: matrix.language == 'go' && steps.plan.outputs.mode == 'analyze'
         run: go build ./...
 
       - name: Perform CodeQL analysis
-        if: needs.changes.outputs[matrix.language] != 'false'
+        if: steps.plan.outputs.mode == 'analyze'
         uses: github/codeql-action/analyze@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
         with:
+          category: /language:${{ matrix.language }}
+
+      # Same job, so the same analysis key and matrix environment as the
+      # analysis it stands in for; the category is set to match too.
+      - name: Upload main's analysis
+        if: steps.plan.outputs.mode == 'reuse'
+        uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+        with:
+          sarif_file: ${{ steps.plan.outputs.sarif }}
           category: /language:${{ matrix.language }}
