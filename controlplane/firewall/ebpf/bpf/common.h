@@ -39,7 +39,7 @@
 #endif
 
 // Socket type constants — normally from <linux/net.h>/<sys/socket.h> but
-// those headers are userspace-oriented and don't play well with -target bpf.
+// those headers are userspace-oriented and do not work well with -target bpf.
 // These values are the stable kernel ABI (enum sock_type in linux/net.h).
 #ifndef SOCK_STREAM
 #define SOCK_STREAM 1
