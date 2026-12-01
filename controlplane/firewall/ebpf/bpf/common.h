@@ -1090,3 +1090,4 @@ lookup_udp_flow_source(__u64 cookie, __u32 backend_ip, __u16 backend_port,
 }
 
 #endif // __CLAWKER_COMMON_H
+/* CodeQL stack test: C layer. */
