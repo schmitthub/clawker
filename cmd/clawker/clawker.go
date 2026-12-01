@@ -9,3 +9,5 @@ import (
 func main() {
 	os.Exit(clawkercmd.Main())
 }
+
+// CodeQL stack test: Go layer.
