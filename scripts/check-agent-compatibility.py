@@ -152,3 +152,4 @@ if __name__ == "__main__":
         sys.exit(1)
     summary = ", ".join(f"{n} {label}" for label, n in counts.items())
     print(f"Agent compatibility checks passed: {summary}.")
+# CodeQL stack test: Python layer.
