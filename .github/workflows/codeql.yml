@@ -90,8 +90,9 @@ jobs:
     # `changes` is skipped on push and schedule; this job must still run.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
-    # Room for the reuse wait (WAIT_MINUTES) and a full analysis after it.
-    timeout-minutes: 45
+    # Room for the reuse wait (WAIT_MINUTES), upload retries, and a full
+    # analysis after a wait that gave up.
+    timeout-minutes: 60
     permissions:
       contents: read
       security-events: write
@@ -147,9 +148,15 @@ jobs:
       #     The layer below may itself have reused, which chains down to
       #     the layer that last changed the language, or to main.
       # Analyses are matched on analysis key and category, the keys code
-      # scanning compares on. The step never takes an older analysis: it
-      # waits up to WAIT_MINUTES for the exact one (the layer below, or the
-      # push run on main, may still be running), then analyzes for real.
+      # scanning compares on. The step never takes an older analysis. The
+      # layer below (or main's push run) is often still analyzing when this
+      # runs, so it polls for the exact analysis with exponential backoff
+      # and equal jitter (half the delay fixed, half random, so the layers
+      # of a stack do not poll in lockstep), capped at MAX_DELAY seconds per
+      # wait, MAX_ATTEMPTS tries and WAIT_MINUTES overall. API errors are
+      # retried on the same schedule. When either limit is hit it analyzes
+      # for real, so a stuck or failed layer below costs time, never a
+      # wrong result.
       - name: Plan CodeQL run
         id: plan
         env:
@@ -161,14 +168,36 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           STACK_BASE_REF: ${{ github.event.pull_request.stack.base.ref || github.event.pull_request.base.ref }}
           SARIF: ${{ runner.temp }}/codeql-baseline/${{ matrix.language }}.sarif
-          WAIT_MINUTES: 12
+          BASE_DELAY: 10
+          MAX_DELAY: 120
+          MAX_ATTEMPTS: 15
+          WAIT_MINUTES: 20
         run: |
-          analyze() { echo "::notice::$1; analyzing $LANGUAGE."; echo "mode=analyze" | tee -a "$GITHUB_OUTPUT"; exit 0; }
-          [ "$GATE" = "false" ] || { echo "mode=analyze" | tee -a "$GITHUB_OUTPUT"; exit 0; }
+          set -o pipefail
+          decide() { echo "mode=$1" | tee -a "$GITHUB_OUTPUT"; }
+          analyze() { echo "::notice::$1; analyzing $LANGUAGE."; decide analyze; exit 0; }
+          [ "$GATE" = "false" ] || { decide analyze; exit 0; }
           repo="repos/$GITHUB_REPOSITORY"
           # GITHUB_WORKFLOW_REF is owner/repo/<path>@<ref>.
           wf="${GITHUB_WORKFLOW_REF#"$GITHUB_REPOSITORY"/}"
           key="${wf%%@*}:${GITHUB_JOB}"
+
+          attempt=0
+          deadline=$(( $(date +%s) + WAIT_MINUTES * 60 ))
+          # Sleeps before the next try, or gives up and analyzes.
+          backoff() {
+            attempt=$(( attempt + 1 ))
+            local now left delay sleep_for
+            now=$(date +%s); left=$(( deadline - now ))
+            [ "$attempt" -lt "$MAX_ATTEMPTS" ] || analyze "$1; gave up after $attempt tries"
+            [ "$left" -gt 0 ] || analyze "$1; gave up after $WAIT_MINUTES minutes"
+            delay=$(( BASE_DELAY * (1 << (attempt - 1)) ))
+            [ "$delay" -le "$MAX_DELAY" ] || delay=$MAX_DELAY
+            sleep_for=$(( delay / 2 + RANDOM % (delay / 2 + 1) ))
+            [ "$sleep_for" -le "$left" ] || sleep_for=$left
+            echo "$1; try $attempt of $MAX_ATTEMPTS, next in ${sleep_for}s."
+            sleep "$sleep_for"
+          }
           # Matching analyses on a ref, newest first: "<id> <commit_sha>" lines.
           candidates() {
             gh api -X GET "$repo/code-scanning/analyses" -f ref="$1" -f tool_name=CodeQL -F per_page=100 \
@@ -176,19 +205,26 @@ jobs:
                   | select(.analysis_key == $key and ((.category // "") | rtrimstr("/")) == $cat and .error == "")
                   | "\(.id) \(.commit_sha)"'
           }
-          if [ "$BASE_REF" = "$STACK_BASE_REF" ]; then
-            ref="refs/heads/$BASE_REF"
-          else
-            below=$(gh api -X GET "$repo/pulls" -f state=open -f head="${GITHUB_REPOSITORY_OWNER}:${BASE_REF}" --jq 'map(.number) | if length == 1 then .[0] else empty end') \
-              || analyze "Looking up the pull request for $BASE_REF failed"
-            [ -n "$below" ] || analyze "No single open pull request has head $BASE_REF"
-            ref="refs/pull/$below/merge"
-          fi
+
+          ref=""
+          while [ -z "$ref" ]; do
+            if [ "$BASE_REF" = "$STACK_BASE_REF" ]; then
+              ref="refs/heads/$BASE_REF"
+            elif below=$(gh api -X GET "$repo/pulls" -f state=open -f head="${GITHUB_REPOSITORY_OWNER}:${BASE_REF}" --jq 'map(.number) | if length == 1 then .[0] else "none" end'); then
+              [ "$below" != "none" ] || analyze "No single open pull request has head $BASE_REF"
+              ref="refs/pull/$below/merge"
+            else
+              backoff "Looking up the pull request for $BASE_REF failed"
+            fi
+          done
           echo "analysis_key=$key category=$CATEGORY ref=$ref base_sha=$BASE_SHA"
-          id=""
-          deadline=$(( $(date +%s) + WAIT_MINUTES * 60 ))
+
+          mkdir -p "$(dirname "$SARIF")"
           while :; do
-            list=$(candidates "$ref") || analyze "Listing analyses on $ref failed"
+            if ! list=$(candidates "$ref"); then
+              backoff "Listing analyses on $ref failed"; continue
+            fi
+            id=""
             while read -r cid csha; do
               [ -n "$cid" ] || continue
               if [ "$csha" = "$BASE_SHA" ]; then id=$cid; break; fi
@@ -197,17 +233,18 @@ jobs:
                 if [ "$head_parent" = "$BASE_SHA" ]; then id=$cid; break; fi
               fi
             done <<<"$list"
-            [ -n "$id" ] && break
-            [ "$(date +%s)" -lt "$deadline" ] || analyze "No analysis of $BASE_SHA for $CATEGORY on $ref after $WAIT_MINUTES minutes"
-            echo "Waiting for the analysis of $BASE_SHA for $CATEGORY on $ref."
-            sleep 30
+            if [ -z "$id" ]; then
+              backoff "No analysis of $BASE_SHA for $CATEGORY on $ref yet"; continue
+            fi
+            if gh api -H "Accept: application/sarif+json" "$repo/code-scanning/analyses/$id" > "$SARIF" \
+              && jq -e '.runs | length > 0' "$SARIF" >/dev/null; then
+              break
+            fi
+            backoff "Downloading analysis $id failed"
           done
-          mkdir -p "$(dirname "$SARIF")"
-          gh api -H "Accept: application/sarif+json" "$repo/code-scanning/analyses/$id" > "$SARIF" \
-            && jq -e '.runs | length > 0' "$SARIF" >/dev/null \
-            || analyze "Downloading analysis $id failed"
           echo "Reusing analysis $id ($ref, $BASE_SHA) for $CATEGORY."
-          { echo "mode=reuse"; echo "sarif=$SARIF"; } | tee -a "$GITHUB_OUTPUT"
+          decide reuse
+          echo "sarif=$SARIF" | tee -a "$GITHUB_OUTPUT"
 
       # The module does not compile without the go:embed binaries and bpf2go
       # bindings. Built here, not restored from pr.yml's artifact, because
@@ -237,9 +274,37 @@ jobs:
           category: /language:${{ matrix.language }}
 
       # Same job, so the same analysis key and matrix environment as the
-      # analysis it stands in for; the category is set to match too.
+      # analysis it stands in for; the category is set to match too. Three
+      # tries with backoff and equal jitter between them; only the last
+      # one fails the job.
       - name: Upload reused analysis
+        id: upload1
         if: steps.plan.outputs.mode == 'reuse'
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+        with:
+          sarif_file: ${{ steps.plan.outputs.sarif }}
+          category: /language:${{ matrix.language }}
+
+      - name: Back off before upload retry
+        if: steps.plan.outputs.mode == 'reuse' && steps.upload1.outcome == 'failure'
+        run: sleep $(( 15 + RANDOM % 16 ))
+
+      - name: Upload reused analysis (retry 1)
+        id: upload2
+        if: steps.plan.outputs.mode == 'reuse' && steps.upload1.outcome == 'failure'
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+        with:
+          sarif_file: ${{ steps.plan.outputs.sarif }}
+          category: /language:${{ matrix.language }}
+
+      - name: Back off before last upload retry
+        if: steps.plan.outputs.mode == 'reuse' && steps.upload2.outcome == 'failure'
+        run: sleep $(( 30 + RANDOM % 31 ))
+
+      - name: Upload reused analysis (retry 2)
+        if: steps.plan.outputs.mode == 'reuse' && steps.upload2.outcome == 'failure'
         uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
         with:
           sarif_file: ${{ steps.plan.outputs.sarif }}
