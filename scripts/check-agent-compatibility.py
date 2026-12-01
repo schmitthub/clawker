@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the agent-file layout shared by Claude Code and Codex.
 
-The checks validate what exists; they do not require any file beyond the
+The checks validate what exists; they do not require any file other than the
 instruction pairs:
 
 1. Every AGENTS.md is a regular file with a sibling CLAUDE.md link to it.
