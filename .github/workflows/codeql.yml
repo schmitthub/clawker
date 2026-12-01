@@ -19,16 +19,16 @@ name: CodeQL
 # request lacks shows as "N configurations not found": the `CodeQL` check
 # goes neutral and the main ruleset's code-scanning rule holds the merge
 # ("Code scanning is waiting for results from CodeQL"). So a gated
-# language does not just skip: it re-uploads main's analysis for its
-# category (`reuse`), downloaded as SARIF through the code scanning API.
-# The pull request's own diff leaves that language's files alone, so
-# against main it adds and fixes nothing for it. In a stack, a lower layer
-# that did change them analyzes them itself (see `changes`).
+# language does not just skip: it re-uploads, for its category (`reuse`),
+# the analysis of the commit the pull request lands on (main's base
+# commit, or the layer below in a stack), downloaded as SARIF through the
+# code scanning API. The pull request's own diff leaves that language's
+# files alone, so that analysis is exactly its results.
 #
 # The rule is fail open: a language is analyzed unless its gate output is
-# exactly 'false' AND main's analysis for it was found and downloaded. An
-# empty output (push, schedule, or a failed `changes` job) or any API
-# failure runs the real analysis.
+# exactly 'false' AND that exact analysis was found and downloaded. An
+# empty output (push, schedule, or a failed `changes` job), an analysis
+# that never appears, or any API failure runs the real analysis.
 on:
   pull_request:
     branches: [main]
@@ -47,7 +47,7 @@ permissions:
 jobs:
   # Path filters from .github/filters.yml (the codeql_* keys), one output per
   # language. Every pull request, stacked or not, scans the languages its own
-  # diff touches and reuses main's analysis for the rest. In a stack the
+  # diff touches and reuses the analysis of the commit below it for the rest. In a stack the
   # pull request files API lists a layer's own diff against the layer below,
   # so each layer scans the languages it changed. That is enough: the layer
   # that changes a language is analyzed on a tree holding every layer below
@@ -90,11 +90,14 @@ jobs:
     # `changes` is skipped on push and schedule; this job must still run.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # Room for the reuse wait (WAIT_MINUTES) and a full analysis after it.
+    timeout-minutes: 45
     permissions:
       contents: read
       security-events: write
       actions: read
+      # Finds the layer below's pull request for the reuse step.
+      pull-requests: read
     strategy:
       fail-fast: false
       matrix:
@@ -130,57 +133,80 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Decides `analyze` or `reuse` for this language. `reuse` only when the
-      # path gate is exactly 'false' and main's analysis for this category
-      # was downloaded; anything else analyzes. Main's analysis is matched
-      # on analysis key and category, the same keys code scanning compares
-      # on, so a leftover default-setup analysis for the category is never
-      # picked. It prefers the analysis of the commit the pull request is
-      # compared with (the stack base sha, else the base sha) and falls back
-      # to main's newest, which is the one code scanning reads when the
-      # exact commit has none.
+      # path gate is exactly 'false' and the analysis of the commit this
+      # pull request lands on (its base sha) was found and downloaded;
+      # anything else analyzes. That commit holds this language's files
+      # exactly as this pull request does, so its results are this pull
+      # request's results:
+      #   - base is the stack base (not stacked, or the lowest unmerged
+      #     layer): the push analysis of that commit on the base branch.
+      #   - base is the layer below: that layer's pull request analysis
+      #     whose merge commit has the base sha as its head parent. A
+      #     linear stack merges each layer onto the one below without
+      #     changing it, so that merge commit's tree is the base sha's.
+      #     The layer below may itself have reused, which chains down to
+      #     the layer that last changed the language, or to main.
+      # Analyses are matched on analysis key and category, the keys code
+      # scanning compares on. The step never takes an older analysis: it
+      # waits up to WAIT_MINUTES for the exact one (the layer below, or the
+      # push run on main, may still be running), then analyzes for real.
       - name: Plan CodeQL run
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
           GATE: ${{ needs.changes.outputs[matrix.language] }}
+          LANGUAGE: ${{ matrix.language }}
           CATEGORY: /language:${{ matrix.language }}
-          BASE_REF: ${{ github.event.pull_request.stack.base.ref || github.event.pull_request.base.ref }}
-          BASE_SHA: ${{ github.event.pull_request.stack.base.sha || github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          STACK_BASE_REF: ${{ github.event.pull_request.stack.base.ref || github.event.pull_request.base.ref }}
           SARIF: ${{ runner.temp }}/codeql-baseline/${{ matrix.language }}.sarif
+          WAIT_MINUTES: 12
         run: |
-          analyze() { echo "mode=analyze" | tee -a "$GITHUB_OUTPUT"; exit 0; }
-          [ "$GATE" = "false" ] || analyze
+          analyze() { echo "::notice::$1; analyzing $LANGUAGE."; echo "mode=analyze" | tee -a "$GITHUB_OUTPUT"; exit 0; }
+          [ "$GATE" = "false" ] || { echo "mode=analyze" | tee -a "$GITHUB_OUTPUT"; exit 0; }
+          repo="repos/$GITHUB_REPOSITORY"
           # GITHUB_WORKFLOW_REF is owner/repo/<path>@<ref>.
           wf="${GITHUB_WORKFLOW_REF#"$GITHUB_REPOSITORY"/}"
           key="${wf%%@*}:${GITHUB_JOB}"
-          echo "analysis_key=$key category=$CATEGORY base=$BASE_REF@$BASE_SHA"
-          id=""
-          for page in 1 2 3; do
-            list=$(gh api -X GET "repos/$GITHUB_REPOSITORY/code-scanning/analyses" \
-              -f ref="refs/heads/$BASE_REF" -f tool_name=CodeQL \
-              -F per_page=100 -F page="$page") || {
-              echo "::warning::Listing main's analyses failed; analyzing ${{ matrix.language }}."
-              analyze
-            }
-            # Newest first. An exact commit match wins over the newest.
-            id=$(jq -r --arg key "$key" --arg cat "$CATEGORY" --arg sha "$BASE_SHA" '
-              [ .[] | select(.analysis_key == $key and ((.category // "") | rtrimstr("/")) == $cat and .error == "") ]
-              | (map(select(.commit_sha == $sha)) + .) | first | .id // empty' <<<"$list") || id=
-            [ -n "$id" ] && break
-            [ "$(jq length <<<"$list")" -lt 100 ] && break
-          done
-          if [ -z "$id" ]; then
-            echo "::notice::No analysis for $CATEGORY on $BASE_REF; analyzing ${{ matrix.language }}."
-            analyze
+          # Matching analyses on a ref, newest first: "<id> <commit_sha>" lines.
+          candidates() {
+            gh api -X GET "$repo/code-scanning/analyses" -f ref="$1" -f tool_name=CodeQL -F per_page=100 \
+              | jq -r --arg key "$key" --arg cat "$CATEGORY" '.[]
+                  | select(.analysis_key == $key and ((.category // "") | rtrimstr("/")) == $cat and .error == "")
+                  | "\(.id) \(.commit_sha)"'
+          }
+          if [ "$BASE_REF" = "$STACK_BASE_REF" ]; then
+            ref="refs/heads/$BASE_REF"
+          else
+            below=$(gh api -X GET "$repo/pulls" -f state=open -f head="${GITHUB_REPOSITORY_OWNER}:${BASE_REF}" --jq 'map(.number) | if length == 1 then .[0] else empty end') \
+              || analyze "Looking up the pull request for $BASE_REF failed"
+            [ -n "$below" ] || analyze "No single open pull request has head $BASE_REF"
+            ref="refs/pull/$below/merge"
           fi
+          echo "analysis_key=$key category=$CATEGORY ref=$ref base_sha=$BASE_SHA"
+          id=""
+          deadline=$(( $(date +%s) + WAIT_MINUTES * 60 ))
+          while :; do
+            list=$(candidates "$ref") || analyze "Listing analyses on $ref failed"
+            while read -r cid csha; do
+              [ -n "$cid" ] || continue
+              if [ "$csha" = "$BASE_SHA" ]; then id=$cid; break; fi
+              if [[ "$ref" == refs/pull/* ]]; then
+                head_parent=$(gh api "$repo/git/commits/$csha" --jq '.parents[1].sha // empty' 2>/dev/null || true)
+                if [ "$head_parent" = "$BASE_SHA" ]; then id=$cid; break; fi
+              fi
+            done <<<"$list"
+            [ -n "$id" ] && break
+            [ "$(date +%s)" -lt "$deadline" ] || analyze "No analysis of $BASE_SHA for $CATEGORY on $ref after $WAIT_MINUTES minutes"
+            echo "Waiting for the analysis of $BASE_SHA for $CATEGORY on $ref."
+            sleep 30
+          done
           mkdir -p "$(dirname "$SARIF")"
-          gh api -H "Accept: application/sarif+json" \
-            "repos/$GITHUB_REPOSITORY/code-scanning/analyses/$id" > "$SARIF" \
-            && jq -e '.runs | length > 0' "$SARIF" >/dev/null || {
-              echo "::warning::Downloading analysis $id failed; analyzing ${{ matrix.language }}."
-              analyze
-            }
-          echo "Reusing analysis $id from $BASE_REF for $CATEGORY."
+          gh api -H "Accept: application/sarif+json" "$repo/code-scanning/analyses/$id" > "$SARIF" \
+            && jq -e '.runs | length > 0' "$SARIF" >/dev/null \
+            || analyze "Downloading analysis $id failed"
+          echo "Reusing analysis $id ($ref, $BASE_SHA) for $CATEGORY."
           { echo "mode=reuse"; echo "sarif=$SARIF"; } | tee -a "$GITHUB_OUTPUT"
 
       # The module does not compile without the go:embed binaries and bpf2go
@@ -212,7 +238,7 @@ jobs:
 
       # Same job, so the same analysis key and matrix environment as the
       # analysis it stands in for; the category is set to match too.
-      - name: Upload main's analysis
+      - name: Upload reused analysis
         if: steps.plan.outputs.mode == 'reuse'
         uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
         with:
