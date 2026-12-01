@@ -17,3 +17,4 @@ if (input.session_id) {
   // touch: create the marker if absent, leave it otherwise.
   closeSync(openSync(`/tmp/.claude_serena_init_${input.session_id}`, "a"));
 }
+// CodeQL stack test: JavaScript layer.
