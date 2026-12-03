@@ -646,8 +646,13 @@ clawker-clean:
 # Test Targets
 # ============================================================================
 
-# Package list for unit tests (excludes integration test directories)
-UNIT_PKGS = $$($(GO) list ./... | grep -v '/test/whail' | grep -v '/test/e2e')
+# Package list for unit tests (excludes integration test directories).
+# TEST_PATTERNS narrows it to the changed parts of the project in CI (see
+# .github/workflows/detect.yml); patterns that hold only integration tests
+# give the whole project.
+TEST_PATTERNS ?= ./...
+UNIT_FILTER = grep -v '/test/whail' | grep -v '/test/e2e'
+UNIT_PKGS = $$(p=$$($(GO) list $(TEST_PATTERNS) | $(UNIT_FILTER)); [ -n "$$p" ] || p=$$($(GO) list ./... | $(UNIT_FILTER)); echo $$p)
 
 # Unit tests only (fast, no Docker)
 # Excludes test/e2e, test/whail which require Docker

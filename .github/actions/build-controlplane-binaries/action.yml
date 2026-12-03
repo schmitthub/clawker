@@ -48,8 +48,8 @@ description: >
   first-party package the six embed commands import (from `go list -deps`),
   plus the Makefile, go.mod, go.sum, Dockerfile.controlplane, the buf files
   and this action. No restore-keys: a stale set must never be restored. A
-  pull request run reads the caches of main and saves its own; main.yml
-  saves the cache that later pull requests hit. On a hit this action skips
+  pull request run reads the caches of main and saves its own; a push to
+  main (ci.yml) saves the cache that later pull requests hit. On a hit this action skips
   the BPF toolchain install and the build (about three minutes).
 
 inputs:

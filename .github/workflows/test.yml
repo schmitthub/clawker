@@ -11,6 +11,11 @@ on:
         required: false
         type: boolean
         default: true
+      # Go package patterns the unit tests cover (from detect.yml).
+      go_patterns:
+        required: false
+        type: string
+        default: ./...
 
 permissions:
   contents: read
@@ -28,6 +33,8 @@ jobs:
         uses: ./.github/actions/restore-embedded-binaries
 
       - name: Run unit tests
+        env:
+          TEST_PATTERNS: ${{ inputs.go_patterns }}
         run: make test-ci
 
       - name: Upload coverage artifact

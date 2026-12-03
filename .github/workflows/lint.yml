@@ -7,6 +7,11 @@ on:
         required: false
         type: boolean
         default: true
+      # Go package patterns golangci-lint covers (from detect.yml).
+      go_patterns:
+        required: false
+        type: string
+        default: ./...
 
 permissions:
   contents: read
@@ -40,6 +45,7 @@ jobs:
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version: v2.15.0
+          args: ${{ inputs.go_patterns }}
 
   agent-compat:
     name: Agent compatibility
@@ -58,3 +64,7 @@ jobs:
         run: |
           python3 scripts/test_agent_compatibility.py
           python3 .agents/hooks/test_go_commands.py
+
+      # The gating rules in detect.yml and ci.yml.
+      - name: CI plan tests
+        run: scripts/test-ci-plan.sh
