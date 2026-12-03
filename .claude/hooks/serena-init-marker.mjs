@@ -14,6 +14,6 @@ for await (const c of process.stdin) chunks.push(c);
 const input = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
 
 if (input.session_id) {
-  // touch: create the marker if absent, leave it otherwise.
+  // touch: create the marker if it is absent, and leave it as it is otherwise.
   closeSync(openSync(`/tmp/.claude_serena_init_${input.session_id}`, "a"));
 }
