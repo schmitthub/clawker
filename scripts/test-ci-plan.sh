@@ -49,6 +49,12 @@ check() {
   : > "$out"
   EVENT=$event PARTS=$parts GO_PATTERNS=$patterns STACK=$stack BASE=$ref GITHUB_OUTPUT=$out \
     bash "$tmp/plan.sh" >/dev/null || { echo "FAIL $name: plan step failed"; fail=1; return; }
+  # Every job output is exactly true or false: an empty value runs the job.
+  if grep -v '^go_patterns=' "$out" | grep -qvE '=(true|false)$'; then
+    echo "FAIL $name: a job output is not true or false: $(grep -v '^go_patterns=' "$out" | grep -vE '=(true|false)$' | paste -sd' ' -)"
+    fail=1
+    return
+  fi
   jobs=$(grep '=true' "$out" | cut -d= -f1 | paste -sd, -)
   if [ "$jobs" = "$want_jobs" ] && [ "$langs" = "$want_langs" ]; then
     echo "ok   $name"
@@ -65,8 +71,9 @@ check "C in ebpf runs only the C jobs"     '.ebpf=["c"]'            bpf         
 check "Go in ebpf"                         '.ebpf=["go"]'           unit,lint,bpf,licenses,osv_scanner    go
 check "Go in clawkerd"                     '.clawkerd=["go"]'       unit,lint,docs,licenses,osv_scanner   go
 check "Go in cli"                          '.cli=["go"]'            unit,lint,docs,licenses,osv_scanner   go
+check "Go in shared runs its dependents"   '.shared=["go"]'         unit,lint,docs,licenses,osv_scanner   go
 check "embed asset in cli is not Go source" '.cli=["files"]'        unit,lint,docs,licenses,osv_scanner   ''
-check "proto in api"                       '.api=["files"]'         unit,lint,docs,licenses,osv_scanner   ''
+check "proto in api is Go source"          '.api=["go"]'            unit,lint,docs,licenses,osv_scanner   go
 check "go.mod"                             '.build=["go"]'          "$all_heavy,dependency_review"        go
 check "Python script"                      '.scripts=["python"]'    ''                                    python
 check "docs page"                          '.docs=["files"]'        docs                                  ''
@@ -82,6 +89,7 @@ check "a detect step with no output"       '.cli=null'              unit,lint,do
 check "push to main"                       skip                     "$all_heavy"                          - push
 check "no detect output on a pull request" skip                     "$all_heavy,dependency_review,plugin" -
 check "stack top layer runs every heavy job" '.scripts=["python"]'  "$all_heavy"                          python pull_request '{"position":3,"size":3,"base":{"ref":"main"}}' layer2
+check "stack layer still gates the cheap jobs" '.plugin=["files"]'  "$all_heavy,plugin"                   ''     pull_request '{"position":3,"size":3,"base":{"ref":"main"}}' layer2
 check "stack middle layer runs no heavy job" '.cli=["go"]'          ''                                    go     pull_request '{"position":2,"size":3,"base":{"ref":"main"}}' layer1
 check "stack lowest layer runs every heavy job" '.scripts=["python"]' "$all_heavy"                        python pull_request '{"position":1,"size":3,"base":{"ref":"main"}}' main
 

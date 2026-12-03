@@ -32,6 +32,10 @@ jobs:
       - name: Restore embedded binaries
         uses: ./.github/actions/restore-embedded-binaries
 
+      # The `shared` part in detect.yml against the Go import graph.
+      - name: Check shared part
+        run: scripts/check-ci-shared.sh
+
       - name: Run unit tests
         env:
           TEST_PATTERNS: ${{ inputs.go_patterns }}

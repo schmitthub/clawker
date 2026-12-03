@@ -114,6 +114,12 @@ jobs:
               *) echo "$1=$2" ;;
             esac
           }
+          # The cheap jobs read their parts in and out of a stack.
+          review='' plugin=''
+          if [ "$mode" != all ]; then
+            review=$(part build workflows)
+            plugin=$(part plugin)
+          fi
           if [ "$mode" = none ]; then
             # Go packages change only when a Go part changed for Go.
             go=false
@@ -125,11 +131,9 @@ jobs:
             docs=$(part cli docs)
             licenses=$(go_any build licenses)
             osv=$(go_any build scanconfig)
-            review=$(part build workflows)
-            plugin=$(part plugin)
             patterns=$GO_PATTERNS
           else
-            unit='' lint='' bpf='' docs='' licenses='' osv='' review='' plugin=''
+            unit='' lint='' bpf='' docs='' licenses='' osv=''
             patterns=./...
           fi
           # Lint reads the tool configuration with no Go change: whole project.

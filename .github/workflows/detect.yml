@@ -123,11 +123,15 @@ jobs:
           filters: |
             go:
               - 'api/**/*.go'
-            files:
-              - 'api/**'
+              # buf generates Go from these in the build, so they are Go
+              # source: a change must not reuse the base Go analysis.
+              - 'api/**/*.proto'
               - 'buf.yaml'
               - 'buf.gen.yaml'
+            files:
+              - 'api/**'
               - '!**/*.go'
+              - '!**/*.proto'
               - '!**/AGENTS.md'
               - '!**/CLAUDE.md'
 
@@ -199,7 +203,65 @@ jobs:
               - '!**/AGENTS.md'
               - '!**/CLAUDE.md'
 
-      # The clawker CLI and its libraries.
+      # Packages that the CLI, the control plane and clawkerd all build on.
+      # The list is every package outside the daemon parts that a daemon
+      # part imports, directly or through another package;
+      # scripts/check-ci-shared.sh fails when the import graph and this
+      # list do not agree.
+      - name: Part shared
+        id: shared
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: |
+            go:
+              - 'internal/auth/**/*.go'
+              - 'internal/build/**/*.go'
+              - 'internal/bundle/**/*.go'
+              - 'internal/bundler/**/*.go'
+              - 'internal/clawker/**/*.go'
+              - 'internal/config/**/*.go'
+              - 'internal/consts/**/*.go'
+              - 'internal/docker/**/*.go'
+              - 'internal/git/**/*.go'
+              - 'internal/hostproxy/internals/**/*.go'
+              - 'internal/idmap/**/*.go'
+              - 'internal/logger/**/*.go'
+              - 'internal/project/**/*.go'
+              - 'internal/signals/**/*.go'
+              - 'internal/storage/**/*.go'
+              - 'internal/term/**/*.go'
+              - 'internal/testenv/**/*.go'
+              - 'internal/text/**/*.go'
+              - 'pkg/whail/**/*.go'
+            files:
+              - 'internal/auth/**'
+              - 'internal/build/**'
+              - 'internal/bundle/**'
+              - 'internal/bundler/**'
+              - 'internal/clawker/**'
+              - 'internal/config/**'
+              - 'internal/consts/**'
+              - 'internal/docker/**'
+              - 'internal/git/**'
+              - 'internal/hostproxy/internals/**'
+              - 'internal/idmap/**'
+              - 'internal/logger/**'
+              - 'internal/project/**'
+              - 'internal/signals/**'
+              - 'internal/storage/**'
+              - 'internal/term/**'
+              - 'internal/testenv/**'
+              - 'internal/text/**'
+              - 'pkg/whail/**'
+              - '!**/*.go'
+              - '!**/*.py'
+              - '!**/AGENTS.md'
+              - '!**/CLAUDE.md'
+              - '!**/LICENSE*'
+              - '!**/NOTICE*'
+
+      # The clawker CLI and the packages only it uses.
       - name: Part cli
         id: cli
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -214,6 +276,26 @@ jobs:
               - '!internal/controlplane/**'
               - '!internal/dnsbpf/**'
               - '!internal/clawkerd/**'
+              # Part shared.
+              - '!internal/auth/**'
+              - '!internal/build/**'
+              - '!internal/bundle/**'
+              - '!internal/bundler/**'
+              - '!internal/clawker/**'
+              - '!internal/config/**'
+              - '!internal/consts/**'
+              - '!internal/docker/**'
+              - '!internal/git/**'
+              - '!internal/hostproxy/internals/**'
+              - '!internal/idmap/**'
+              - '!internal/logger/**'
+              - '!internal/project/**'
+              - '!internal/signals/**'
+              - '!internal/storage/**'
+              - '!internal/term/**'
+              - '!internal/testenv/**'
+              - '!internal/text/**'
+              - '!pkg/whail/**'
             files:
               - 'cmd/clawker/**'
               - 'cmd/gen-docs/**'
@@ -222,6 +304,26 @@ jobs:
               - '!internal/controlplane/**'
               - '!internal/dnsbpf/**'
               - '!internal/clawkerd/**'
+              # Part shared.
+              - '!internal/auth/**'
+              - '!internal/build/**'
+              - '!internal/bundle/**'
+              - '!internal/bundler/**'
+              - '!internal/clawker/**'
+              - '!internal/config/**'
+              - '!internal/consts/**'
+              - '!internal/docker/**'
+              - '!internal/git/**'
+              - '!internal/hostproxy/internals/**'
+              - '!internal/idmap/**'
+              - '!internal/logger/**'
+              - '!internal/project/**'
+              - '!internal/signals/**'
+              - '!internal/storage/**'
+              - '!internal/term/**'
+              - '!internal/testenv/**'
+              - '!internal/text/**'
+              - '!pkg/whail/**'
               - '!**/*.go'
               - '!**/*.py'
               - '!**/AGENTS.md'
@@ -336,6 +438,7 @@ jobs:
             "ebpf": ${{ steps.ebpf.outputs.changes || 'null' }},
             "controlplane": ${{ steps.controlplane.outputs.changes || 'null' }},
             "clawkerd": ${{ steps.clawkerd.outputs.changes || 'null' }},
+            "shared": ${{ steps.shared.outputs.changes || 'null' }},
             "cli": ${{ steps.cli.outputs.changes || 'null' }},
             "tests": ${{ steps.tests.outputs.changes || 'null' }},
             "plugin": ${{ steps.plugin.outputs.changes || 'null' }},
@@ -349,7 +452,8 @@ jobs:
           DEPENDENTS: >-
             {
             "ci": ["*"],
-            "build": ["api", "ebpf", "controlplane", "clawkerd", "cli", "tests"],
+            "build": ["api", "ebpf", "controlplane", "clawkerd", "shared", "cli", "tests"],
+            "shared": ["controlplane", "clawkerd", "cli"],
             "api": ["controlplane", "clawkerd", "cli"],
             "ebpf": ["controlplane"],
             "controlplane": ["cli"],
@@ -364,6 +468,15 @@ jobs:
             "./internal/dnsbpf/...", "./cmd/clawkercp/...", "./cmd/coredns-clawker/...",
             "./cmd/bpffs-delegate/...", "./cmd/idmap-mount/..."],
             "clawkerd": ["./clawkerd/...", "./internal/clawkerd/...", "./cmd/clawkerd/..."],
+            "shared": ["./internal/auth/...", "./internal/build/...",
+            "./internal/bundle/...", "./internal/bundler/...",
+            "./internal/clawker/...", "./internal/config/...",
+            "./internal/consts/...", "./internal/docker/...", "./internal/git/...",
+            "./internal/hostproxy/internals/...", "./internal/idmap/...",
+            "./internal/logger/...", "./internal/project/...",
+            "./internal/signals/...", "./internal/storage/...",
+            "./internal/term/...", "./internal/testenv/...", "./internal/text/...",
+            "./pkg/whail/..."],
             "cli": ["./cmd/clawker/...", "./cmd/gen-docs/...", "./internal/...", "./pkg/..."],
             "tests": ["./test/..."]
             }
