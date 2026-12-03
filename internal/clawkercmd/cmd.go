@@ -34,7 +34,7 @@ func Main() int {
 	buildDate := build.Date
 	buildVersion := build.Version
 
-	// Create factory with version info
+	// Create the factory with the version info.
 	f := factory.New(buildVersion)
 
 	// Fail fast if XDG directories collide (e.g. CLAWKER_DATA_DIR == CLAWKER_CONFIG_DIR).
