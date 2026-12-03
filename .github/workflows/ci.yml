@@ -1,0 +1,261 @@
+name: CI
+
+# The one CI workflow, for pull requests and for pushes to main. detect.yml
+# lists the parts of the project and says which changed; the `plan` job
+# below lists which parts each gated job reads. CodeQL stays in codeql.yml
+# (code scanning keys its results on the workflow file) and calls the same
+# detect.yml.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  pull-requests: read
+  security-events: write
+  actions: read
+
+jobs:
+  # Pull requests only. A push to main runs every job on the whole project.
+  detect:
+    name: Detect
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/detect.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
+  # One output per gated job. A gated job that does not run reports as
+  # skipped, which GitHub counts as success for a required status check.
+  # The gate must sit on the job inside the reusable workflow (the run_*
+  # input), never on the caller job or the workflow trigger, or the
+  # required check never reports and the pull request hangs on "Expected".
+  # Fail open: when `detect` did not run or gave no output, every job runs
+  # on the whole project.
+  #
+  # Stacked pull requests: the heavy jobs (unit, lint, docs, licenses, bpf,
+  # osv-scanner, and so the embeds build) run in full on two layers and are
+  # forced off on the rest. The top layer: detect only sees that layer's
+  # files, and merging the top lands every lower layer, so the top pull
+  # request must be tested with all of it. The lowest unmerged layer (its
+  # base is the stack base): it is the next to land on main when the stack
+  # is merged one layer at a time, and after each merge the next layer is
+  # rebased onto main and becomes it. A release is only cut from a tag.
+  # Cheap jobs (dependency review, plugin drift, semgrep, gitleaks,
+  # agent-compat) keep their own rules. The stack object is logged because
+  # the webhook docs only list it on the `stacked` action.
+  plan:
+    name: Plan
+    needs: detect
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    permissions: {}
+    timeout-minutes: 2
+    outputs:
+      unit: ${{ steps.plan.outputs.unit }}
+      lint: ${{ steps.plan.outputs.lint }}
+      bpf: ${{ steps.plan.outputs.bpf }}
+      docs: ${{ steps.plan.outputs.docs }}
+      licenses: ${{ steps.plan.outputs.licenses }}
+      osv_scanner: ${{ steps.plan.outputs.osv_scanner }}
+      dependency_review: ${{ steps.plan.outputs.dependency_review }}
+      plugin: ${{ steps.plan.outputs.plugin }}
+      go_patterns: ${{ steps.plan.outputs.go_patterns }}
+    steps:
+      - name: Plan jobs
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          PARTS: ${{ needs.detect.outputs.parts }}
+          GO_PATTERNS: ${{ needs.detect.outputs.go_patterns }}
+          STACK: ${{ toJSON(github.event.pull_request.stack) }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          echo "stack=$STACK"
+          # all: a push, or no detect output. Then: none: not in a stack,
+          # use the parts. full: the top layer or the lowest unmerged
+          # layer, force on. below: force off.
+          if [ "$EVENT" != pull_request ] || [ -z "$PARTS" ]; then
+            mode=all
+          else
+            mode=$(jq -nr --argjson s "$STACK" --arg base "$BASE" \
+              'if $s == null then "none" elif $s.position == $s.size or $s.base.ref == $base then "full" else "below" end')
+          fi
+          echo "mode=$mode"
+          # True when one of the named parts changed.
+          part() {
+            if jq -e --args '. as $p | any($ARGS.positional[]; $p[.])' "$@" <<<"$PARTS" >/dev/null; then
+              echo true
+            else
+              echo false
+            fi
+          }
+          # A heavy job: forced by the stack position, else its own answer.
+          heavy() {
+            case "$mode" in
+              all|full) echo "$1=true" ;;
+              below) echo "$1=false" ;;
+              *) echo "$1=$2" ;;
+            esac
+          }
+          # A cheap pull request job: off on a push, else its own answer.
+          cheap() {
+            case "$mode$EVENT" in
+              allpull_request) echo "$1=true" ;;
+              all*) echo "$1=false" ;;
+              *) echo "$1=$2" ;;
+            esac
+          }
+          # The cheap jobs read their parts in and out of a stack.
+          review='' plugin=''
+          if [ "$mode" != all ]; then
+            review=$(part build workflows)
+            plugin=$(part plugin)
+          fi
+          if [ "$mode" = none ]; then
+            # Go packages change only when a Go part changed for Go.
+            go=false
+            [ -z "$GO_PATTERNS" ] || go=true
+            go_any() { if [ "$go" = true ]; then echo true; else part "$@"; fi; }
+            unit=$go
+            lint=$(go_any lintconfig)
+            bpf=$(part ebpf build)
+            docs=$(part cli docs)
+            licenses=$(go_any build licenses)
+            osv=$(go_any build scanconfig)
+            patterns=$GO_PATTERNS
+          else
+            unit='' lint='' bpf='' docs='' licenses='' osv=''
+            patterns=./...
+          fi
+          # Lint reads the tool configuration with no Go change: whole project.
+          [ -n "$patterns" ] || patterns=./...
+          {
+            heavy unit "$unit"
+            heavy lint "$lint"
+            heavy bpf "$bpf"
+            heavy docs "$docs"
+            heavy licenses "$licenses"
+            heavy osv_scanner "$osv"
+            cheap dependency_review "$review"
+            cheap plugin "$plugin"
+            echo "go_patterns=$patterns"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  # Builds the go:embed binaries and bpf2go bindings once per run and shares
+  # them as an artifact; every job below that needs them restores from it.
+  # The action restores them from the Actions cache when the embed inputs
+  # did not change; a push to main saves the cache pull requests read.
+  build:
+    name: Embedded binaries
+    needs: plan
+    if: >-
+      ${{ !cancelled() && (
+        needs.plan.outputs.osv_scanner != 'false' ||
+        needs.plan.outputs.lint != 'false' ||
+        needs.plan.outputs.unit != 'false' ||
+        needs.plan.outputs.licenses != 'false' ||
+        needs.plan.outputs.docs != 'false') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build embedded control plane binaries
+        uses: ./.github/actions/build-controlplane-binaries
+
+      # One tar keeps the executable bits; the artifact store drops them.
+      - name: Pack embedded binaries
+        run: make embeds-tar
+
+      - name: Upload embedded binaries
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: embedded-binaries
+          path: embedded-binaries.tar
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  # Each caller below runs even when `build` is skipped or fails: the gate
+  # is on the jobs inside the reusable workflow, so every required check
+  # reports. `!= 'false'` runs the job when `plan` gave no output.
+  security:
+    name: Security
+    needs: [plan, build]
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/security.yml
+    permissions:
+      contents: read
+      pull-requests: write # Dependency Review posts a PR comment on failure
+      security-events: write
+      actions: read
+    with:
+      run_dependency_review: ${{ github.event_name == 'pull_request' && needs.plan.outputs.dependency_review != 'false' }}
+      run_osv_scanner: ${{ needs.plan.outputs.osv_scanner != 'false' }}
+
+  # golangci-lint reports issues new since the merge base, so it is a pull
+  # request job. Its agent-compat job has no gate.
+  lint:
+    name: Lint
+    needs: [plan, build]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    uses: ./.github/workflows/lint.yml
+    permissions:
+      contents: read
+      actions: read
+    with:
+      run_golangci_lint: ${{ needs.plan.outputs.lint != 'false' }}
+      go_patterns: ${{ needs.plan.outputs.go_patterns || './...' }}
+
+  test:
+    name: Test
+    needs: [plan, build]
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/test.yml
+    permissions:
+      contents: read
+    with:
+      run_unit: ${{ needs.plan.outputs.unit != 'false' }}
+      run_bpf: ${{ needs.plan.outputs.bpf != 'false' }}
+      go_patterns: ${{ needs.plan.outputs.go_patterns || './...' }}
+
+  licenses:
+    name: Licenses
+    needs: [plan, build]
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/licenses.yml
+    permissions:
+      contents: read
+    with:
+      run_licenses: ${{ needs.plan.outputs.licenses != 'false' }}
+
+  docs:
+    name: Docs
+    needs: [plan, build]
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/docs.yml
+    permissions:
+      contents: read
+    with:
+      run_docs: ${{ needs.plan.outputs.docs != 'false' }}
+
+  plugin:
+    name: Plugin
+    needs: plan
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    uses: ./.github/workflows/plugin.yml
+    permissions:
+      contents: read
+    with:
+      run_dockerfile_drift: ${{ needs.plan.outputs.plugin != 'false' }}

@@ -237,7 +237,7 @@ BPF_APT_DEPS := \
     clang=1:18.0-59~exp2 \
     llvm=1:18.0-59~exp2 \
     libbpf-dev=1:1.3.0-2build2 \
-    linux-libc-dev=6.8.0-147.147
+    linux-libc-dev=6.8.0-151.151
 
 # Install the pinned BPF toolchain via apt. Requires Ubuntu 24.04 (Noble)
 # and root — versions pinned above only resolve against Noble's apt repos.
@@ -646,8 +646,13 @@ clawker-clean:
 # Test Targets
 # ============================================================================
 
-# Package list for unit tests (excludes integration test directories)
-UNIT_PKGS = $$($(GO) list ./... | grep -v '/test/whail' | grep -v '/test/e2e')
+# Package list for unit tests (excludes integration test directories).
+# TEST_PATTERNS narrows it to the changed parts of the project in CI (see
+# .github/workflows/detect.yml); patterns that hold only integration tests
+# give the whole project.
+TEST_PATTERNS ?= ./...
+UNIT_FILTER = grep -v '/test/whail' | grep -v '/test/e2e'
+UNIT_PKGS = $$(p=$$($(GO) list $(TEST_PATTERNS) | $(UNIT_FILTER)); [ -n "$$p" ] || p=$$($(GO) list ./... | $(UNIT_FILTER)); echo $$p)
 
 # Unit tests only (fast, no Docker)
 # Excludes test/e2e, test/whail which require Docker

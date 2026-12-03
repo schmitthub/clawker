@@ -1,0 +1,511 @@
+name: Detect
+
+# The one list of the parts of the project. ci.yml and codeql.yml both call
+# this workflow, so every gated job reads the same answer.
+#
+# Each part has one detect step below. Its filter keys are the languages of
+# the part (`go`, `c`, `python`, `js`, `actions`) and `files` for its other
+# inputs (go:embed assets, testdata, config). A language key matches by file
+# type, so C under a Go package is C, not Go. A part is changed when any of
+# its keys matches, or when a part that lists it in DEPENDENTS is changed.
+# Dependents are direct only: they are not followed through a chain, so a
+# change in one part does not run the whole project. A change only to a
+# part's C marks the part (its C jobs run) but not its dependents, and it
+# adds no Go packages: the Go jobs do not run for C.
+#
+# To add a part: add its detect step, add it to CHANGES, and give it a line
+# in DEPENDENTS and GO_PATTERNS when it applies. An edit to this file or to
+# ci.yml changes every part (the `ci` part), so a wrong rule runs every job
+# before it merges.
+#
+# Fail open: a detect step with no output marks its part, and every
+# language, as changed.
+on:
+  workflow_call:
+    outputs:
+      parts:
+        description: JSON object, part name to true or false, dependents applied.
+        value: ${{ jobs.detect.outputs.parts }}
+      languages:
+        description: >-
+          JSON object, CodeQL language name to true or false: the language
+          has a changed source file in a part.
+        value: ${{ jobs.detect.outputs.languages }}
+      go_patterns:
+        description: Go package patterns of the changed parts, or `./...`.
+        value: ${{ jobs.detect.outputs.go_patterns }}
+
+permissions:
+  contents: read
+
+jobs:
+  detect:
+    name: Changed parts
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    timeout-minutes: 2
+    outputs:
+      parts: ${{ steps.resolve.outputs.parts }}
+      languages: ${{ steps.resolve.outputs.languages }}
+      go_patterns: ${{ steps.resolve.outputs.go_patterns }}
+    steps:
+      # No checkout: changed files come from the pull request API. In a
+      # stack that is the layer's own diff against the layer below.
+      #
+      # `some-with-excludes` on every step: the default `some` compiles each
+      # `!glob` as a negation that matches every other path.
+
+      # The gating wiring itself, and the actions the jobs run.
+      - name: Part ci
+        id: ci
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: |
+            files:
+              - '.github/workflows/detect.yml'
+              - '.github/workflows/ci.yml'
+              - '.github/workflows/test.yml'
+              - '.github/workflows/lint.yml'
+              - '.github/workflows/security.yml'
+              - '.github/workflows/docs.yml'
+              - '.github/workflows/licenses.yml'
+              - '.github/workflows/plugin.yml'
+              - '.github/actions/**'
+
+      # The CodeQL wiring. A change runs every CodeQL language for real.
+      - name: Part codeql
+        id: codeql
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: |
+            files:
+              - '.github/workflows/detect.yml'
+              - '.github/workflows/codeql.yml'
+
+      # Every workflow and action, as source for the CodeQL actions scan
+      # and for dependency review.
+      - name: Part workflows
+        id: workflows
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: |
+            actions:
+              - '.github/workflows/**'
+              - '.github/actions/**'
+            files:
+              - '.github/dependency-review-config.yml'
+
+      # Module and build inputs that every Go part reads.
+      - name: Part build
+        id: build
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: |
+            go:
+              - '**/go.mod'
+              - '**/go.sum'
+            files:
+              - 'Makefile'
+              - 'Dockerfile.controlplane'
+
+      # Protobuf services between the CLI, the control plane and clawkerd.
+      - name: Part api
+        id: api
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: |
+            go:
+              - 'api/**/*.go'
+              # buf generates Go from these in the build, so they are Go
+              # source: a change must not reuse the base Go analysis.
+              - 'api/**/*.proto'
+              - 'buf.yaml'
+              - 'buf.gen.yaml'
+            files:
+              - 'api/**'
+              - '!**/*.go'
+              - '!**/*.proto'
+              - '!**/AGENTS.md'
+              - '!**/CLAUDE.md'
+
+      # The eBPF firewall programs (C) and their Go loader.
+      - name: Part ebpf
+        id: ebpf
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: |
+            c:
+              - 'controlplane/firewall/ebpf/**/*.c'
+              - 'controlplane/firewall/ebpf/**/*.h'
+            go:
+              - 'controlplane/firewall/ebpf/**/*.go'
+            files:
+              - 'controlplane/firewall/ebpf/**'
+              - '!**/*.c'
+              - '!**/*.h'
+              - '!**/*.go'
+              - '!**/AGENTS.md'
+              - '!**/CLAUDE.md'
+
+      # The control plane daemon, its domains and its helper binaries.
+      - name: Part controlplane
+        id: controlplane
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: |
+            go:
+              - 'controlplane/**/*.go'
+              - 'internal/controlplane/**/*.go'
+              - 'internal/dnsbpf/**/*.go'
+              - 'cmd/clawkercp/**/*.go'
+              - 'cmd/coredns-clawker/**/*.go'
+              - 'cmd/bpffs-delegate/**/*.go'
+              - 'cmd/idmap-mount/**/*.go'
+              - '!controlplane/firewall/ebpf/**'
+            files:
+              - 'controlplane/**'
+              - 'internal/controlplane/**'
+              - 'internal/dnsbpf/**'
+              - 'cmd/clawkercp/**'
+              - 'cmd/coredns-clawker/**'
+              - 'cmd/bpffs-delegate/**'
+              - 'cmd/idmap-mount/**'
+              - '!controlplane/firewall/ebpf/**'
+              - '!**/*.go'
+              - '!**/AGENTS.md'
+              - '!**/CLAUDE.md'
+
+      # The agent daemon that runs in each container.
+      - name: Part clawkerd
+        id: clawkerd
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: |
+            go:
+              - 'clawkerd/**/*.go'
+              - 'internal/clawkerd/**/*.go'
+              - 'cmd/clawkerd/**/*.go'
+            files:
+              - 'clawkerd/**'
+              - 'internal/clawkerd/**'
+              - 'cmd/clawkerd/**'
+              - '!**/*.go'
+              - '!**/AGENTS.md'
+              - '!**/CLAUDE.md'
+
+      # Packages that the CLI, the control plane and clawkerd all build on.
+      # The list is every package outside the daemon parts that a daemon
+      # part imports, directly or through another package;
+      # scripts/check-ci-shared.sh fails when the import graph and this
+      # list do not agree.
+      - name: Part shared
+        id: shared
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: |
+            go:
+              - 'internal/auth/**/*.go'
+              - 'internal/build/**/*.go'
+              - 'internal/bundle/**/*.go'
+              - 'internal/bundler/**/*.go'
+              - 'internal/clawker/**/*.go'
+              - 'internal/config/**/*.go'
+              - 'internal/consts/**/*.go'
+              - 'internal/docker/**/*.go'
+              - 'internal/git/**/*.go'
+              - 'internal/hostproxy/internals/**/*.go'
+              - 'internal/idmap/**/*.go'
+              - 'internal/logger/**/*.go'
+              - 'internal/project/**/*.go'
+              - 'internal/signals/**/*.go'
+              - 'internal/storage/**/*.go'
+              - 'internal/term/**/*.go'
+              - 'internal/testenv/**/*.go'
+              - 'internal/text/**/*.go'
+              - 'pkg/whail/**/*.go'
+            files:
+              - 'internal/auth/**'
+              - 'internal/build/**'
+              - 'internal/bundle/**'
+              - 'internal/bundler/**'
+              - 'internal/clawker/**'
+              - 'internal/config/**'
+              - 'internal/consts/**'
+              - 'internal/docker/**'
+              - 'internal/git/**'
+              - 'internal/hostproxy/internals/**'
+              - 'internal/idmap/**'
+              - 'internal/logger/**'
+              - 'internal/project/**'
+              - 'internal/signals/**'
+              - 'internal/storage/**'
+              - 'internal/term/**'
+              - 'internal/testenv/**'
+              - 'internal/text/**'
+              - 'pkg/whail/**'
+              - '!**/*.go'
+              - '!**/*.py'
+              - '!**/AGENTS.md'
+              - '!**/CLAUDE.md'
+              - '!**/LICENSE*'
+              - '!**/NOTICE*'
+
+      # The clawker CLI and the packages only it uses.
+      - name: Part cli
+        id: cli
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: |
+            go:
+              - 'cmd/clawker/**/*.go'
+              - 'cmd/gen-docs/**/*.go'
+              - 'internal/**/*.go'
+              - 'pkg/**/*.go'
+              - '!internal/controlplane/**'
+              - '!internal/dnsbpf/**'
+              - '!internal/clawkerd/**'
+              # Part shared.
+              - '!internal/auth/**'
+              - '!internal/build/**'
+              - '!internal/bundle/**'
+              - '!internal/bundler/**'
+              - '!internal/clawker/**'
+              - '!internal/config/**'
+              - '!internal/consts/**'
+              - '!internal/docker/**'
+              - '!internal/git/**'
+              - '!internal/hostproxy/internals/**'
+              - '!internal/idmap/**'
+              - '!internal/logger/**'
+              - '!internal/project/**'
+              - '!internal/signals/**'
+              - '!internal/storage/**'
+              - '!internal/term/**'
+              - '!internal/testenv/**'
+              - '!internal/text/**'
+              - '!pkg/whail/**'
+            files:
+              - 'cmd/clawker/**'
+              - 'cmd/gen-docs/**'
+              - 'internal/**'
+              - 'pkg/**'
+              - '!internal/controlplane/**'
+              - '!internal/dnsbpf/**'
+              - '!internal/clawkerd/**'
+              # Part shared.
+              - '!internal/auth/**'
+              - '!internal/build/**'
+              - '!internal/bundle/**'
+              - '!internal/bundler/**'
+              - '!internal/clawker/**'
+              - '!internal/config/**'
+              - '!internal/consts/**'
+              - '!internal/docker/**'
+              - '!internal/git/**'
+              - '!internal/hostproxy/internals/**'
+              - '!internal/idmap/**'
+              - '!internal/logger/**'
+              - '!internal/project/**'
+              - '!internal/signals/**'
+              - '!internal/storage/**'
+              - '!internal/term/**'
+              - '!internal/testenv/**'
+              - '!internal/text/**'
+              - '!pkg/whail/**'
+              - '!**/*.go'
+              - '!**/*.py'
+              - '!**/AGENTS.md'
+              - '!**/CLAUDE.md'
+              - '!**/LICENSE*'
+              - '!**/NOTICE*'
+
+      # Test suites and harnesses under test/.
+      - name: Part tests
+        id: tests
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: |
+            go:
+              - 'test/**/*.go'
+            files:
+              - 'test/**'
+              - '!**/*.go'
+              - '!**/*.py'
+              - '!**/AGENTS.md'
+              - '!**/CLAUDE.md'
+
+      # The clawker-support plugin and the Dockerfile templates it mirrors.
+      - name: Part plugin
+        id: plugin
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: |
+            files:
+              - 'internal/bundler/assets/**'
+              - 'clawker-plugin'
+              - '.gitmodules'
+
+      # The documentation site.
+      - name: Part docs
+        id: docs
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: |
+            files:
+              - 'docs/**'
+
+      # License texts and the license generation inputs.
+      - name: Part licenses
+        id: licenses
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: |
+            files:
+              - '**/LICENSE*'
+              - '**/NOTICE*'
+              - 'scripts/licenses.*'
+              # Release platforms and hooks; scripts/licenses.sh mirrors the list.
+              - '.goreleaser.yaml'
+
+      # Configuration of golangci-lint.
+      - name: Part lintconfig
+        id: lintconfig
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: |
+            files:
+              - '.golangci.yml'
+
+      # Configuration of osv-scanner.
+      - name: Part scanconfig
+        id: scanconfig
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: |
+            files:
+              - 'osv-scanner.toml'
+              - 'prek.toml'
+
+      # Python scripts and JavaScript hooks. They have no gated job; they
+      # are here as CodeQL languages. The JavaScript analysis is scoped to
+      # .claude/hooks (see codeql.yml), but a JavaScript file elsewhere must
+      # still run it so the scope is widened before the file merges.
+      - name: Part scripts
+        id: scripts
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: |
+            python:
+              - '**/*.py'
+            js:
+              - '**/*.js'
+              - '**/*.mjs'
+              - '**/*.cjs'
+              - '**/*.ts'
+              - '**/*.tsx'
+              - '.claude/hooks/**'
+
+      - name: Resolve parts
+        id: resolve
+        env:
+          # Matched filter keys of each part; `null` when its step gave none.
+          CHANGES: >-
+            {
+            "ci": ${{ steps.ci.outputs.changes || 'null' }},
+            "codeql": ${{ steps.codeql.outputs.changes || 'null' }},
+            "workflows": ${{ steps.workflows.outputs.changes || 'null' }},
+            "build": ${{ steps.build.outputs.changes || 'null' }},
+            "api": ${{ steps.api.outputs.changes || 'null' }},
+            "ebpf": ${{ steps.ebpf.outputs.changes || 'null' }},
+            "controlplane": ${{ steps.controlplane.outputs.changes || 'null' }},
+            "clawkerd": ${{ steps.clawkerd.outputs.changes || 'null' }},
+            "shared": ${{ steps.shared.outputs.changes || 'null' }},
+            "cli": ${{ steps.cli.outputs.changes || 'null' }},
+            "tests": ${{ steps.tests.outputs.changes || 'null' }},
+            "plugin": ${{ steps.plugin.outputs.changes || 'null' }},
+            "docs": ${{ steps.docs.outputs.changes || 'null' }},
+            "licenses": ${{ steps.licenses.outputs.changes || 'null' }},
+            "lintconfig": ${{ steps.lintconfig.outputs.changes || 'null' }},
+            "scanconfig": ${{ steps.scanconfig.outputs.changes || 'null' }},
+            "scripts": ${{ steps.scripts.outputs.changes || 'null' }}
+            }
+          # Part: the parts that also run when it changes. `*` is every part.
+          DEPENDENTS: >-
+            {
+            "ci": ["*"],
+            "build": ["api", "ebpf", "controlplane", "clawkerd", "shared", "cli", "tests"],
+            "shared": ["controlplane", "clawkerd", "cli"],
+            "api": ["controlplane", "clawkerd", "cli"],
+            "ebpf": ["controlplane"],
+            "controlplane": ["cli"],
+            "clawkerd": ["cli"]
+            }
+          # Part: the Go packages its unit tests and lint cover.
+          GO_PATTERNS: >-
+            {
+            "api": ["./api/..."],
+            "ebpf": ["./controlplane/firewall/ebpf/..."],
+            "controlplane": ["./controlplane/...", "./internal/controlplane/...",
+            "./internal/dnsbpf/...", "./cmd/clawkercp/...", "./cmd/coredns-clawker/...",
+            "./cmd/bpffs-delegate/...", "./cmd/idmap-mount/..."],
+            "clawkerd": ["./clawkerd/...", "./internal/clawkerd/...", "./cmd/clawkerd/..."],
+            "shared": ["./internal/auth/...", "./internal/build/...",
+            "./internal/bundle/...", "./internal/bundler/...",
+            "./internal/clawker/...", "./internal/config/...",
+            "./internal/consts/...", "./internal/docker/...", "./internal/git/...",
+            "./internal/hostproxy/internals/...", "./internal/idmap/...",
+            "./internal/logger/...", "./internal/project/...",
+            "./internal/signals/...", "./internal/storage/...",
+            "./internal/term/...", "./internal/testenv/...", "./internal/text/...",
+            "./pkg/whail/..."],
+            "cli": ["./cmd/clawker/...", "./cmd/gen-docs/...", "./internal/...", "./pkg/..."],
+            "tests": ["./test/..."]
+            }
+          # CodeQL language: the filter key that holds its source files.
+          LANGUAGE_KEYS: >-
+            {"go": "go", "c-cpp": "c", "python": "python",
+            "javascript-typescript": "js", "actions": "actions"}
+        run: |
+          set -euo pipefail
+          out=$(jq -nc --argjson c "$CHANGES" --argjson deps "$DEPENDENTS" \
+            --argjson pats "$GO_PATTERNS" --argjson langs "$LANGUAGE_KEYS" '
+            ($c | map_values(. == null or length > 0)) as $own
+            | ($c | map_values(. == null or any(.[]; . != "c"))) as $owngo
+            | ($c | any(.[]; . == null)) as $unknown
+            | ($owngo | with_entries(.key as $p | .value = (.value or any(
+                $deps | to_entries[];
+                $owngo[.key] and ((.value | index("*")) != null or (.value | index($p)) != null)
+              )))) as $run
+            | {
+                parts: ($own | with_entries(.value = (.value or $run[.key]))),
+                languages: ($langs | map_values(. as $k
+                  | $unknown or $own.codeql or any($c[]; . != null and index($k) != null))),
+                go_patterns: (if $unknown or $own.ci then "./..."
+                  else [$pats | to_entries[] | select($run[.key]) | .value[]] | unique | join(" ")
+                  end)
+              }')
+          jq . <<<"$out"
+          {
+            echo "parts=$(jq -c .parts <<<"$out")"
+            echo "languages=$(jq -c .languages <<<"$out")"
+            echo "go_patterns=$(jq -r .go_patterns <<<"$out")"
+          } >> "$GITHUB_OUTPUT"
