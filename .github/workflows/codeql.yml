@@ -27,9 +27,15 @@ name: CodeQL
 #
 # The rule is fail open: a language is analyzed unless its gate output is
 # exactly 'false' AND that exact analysis was found and downloaded. An
-# empty output (push, schedule, or a failed `changes` job), an analysis
+# empty output (schedule, or a failed `changes` job), an analysis
 # that never appears, any API failure, or a reused upload that is never
 # accepted or is rejected runs the real analysis.
+#
+# A push to main uses the same rule. Main must hold every category on
+# every commit, because pull requests reuse and compare against it. A
+# language with no changed source file since the commit before the push
+# re-uploads that commit's analysis from main. The weekly schedule
+# analyzes every language for real.
 on:
   pull_request:
     branches: [main]
@@ -57,9 +63,12 @@ jobs:
   # every layer below it passes. No layer is forced to analyze languages it
   # did not touch (unlike ci.yml's tests, whose result on the top layer is
   # the integration test of the whole stack).
+  #
+  # On a push the diff is the pushed commits: the commit before the push
+  # against the new head.
   changes:
     name: Detect
-    if: github.event_name == 'pull_request'
+    if: github.event_name != 'schedule'
     uses: ./.github/workflows/detect.yml
     permissions:
       contents: read
@@ -68,7 +77,7 @@ jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
     needs: changes
-    # `changes` is skipped on push and schedule; this job must still run.
+    # `changes` is skipped on schedule; this job must still run.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     # Room for the reuse wait (WAIT_MINUTES), upload retries, and a full
@@ -147,19 +156,25 @@ jobs:
           GATE: ${{ fromJSON(needs.changes.outputs.languages || '{}')[matrix.language] }}
           LANGUAGE: ${{ matrix.language }}
           CATEGORY: /language:${{ matrix.language }}
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          STACK_BASE_REF: ${{ github.event.pull_request.stack.base.ref || github.event.pull_request.base.ref }}
+          # On a push: the pushed branch and the commit before the push.
+          BASE_REF: ${{ github.event.pull_request.base.ref || github.ref_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          STACK_BASE_REF: ${{ github.event.pull_request.stack.base.ref || github.event.pull_request.base.ref || github.ref_name }}
           SARIF: ${{ runner.temp }}/codeql-baseline/${{ matrix.language }}.sarif
           BASE_DELAY: 10
           MAX_DELAY: 120
           MAX_ATTEMPTS: 15
-          WAIT_MINUTES: 20
+          # A push run starts only after the run of the commit before it
+          # ends (the concurrency group), so its analysis is there or it
+          # was cancelled and never comes: a short wait is enough.
+          WAIT_MINUTES: ${{ github.event_name == 'push' && 3 || 20 }}
         run: |
           set -o pipefail
           decide() { echo "mode=$1" | tee -a "$GITHUB_OUTPUT"; }
           analyze() { echo "::notice::$1; analyzing $LANGUAGE."; decide analyze; exit 0; }
           [ "$GATE" = "false" ] || { decide analyze; exit 0; }
+          # A new branch or a forced push has no commit before it.
+          [ -n "${BASE_SHA//0/}" ] || analyze "No commit before this push"
           repo="repos/$GITHUB_REPOSITORY"
           # GITHUB_WORKFLOW_REF is owner/repo/<path>@<ref>.
           wf="${GITHUB_WORKFLOW_REF#"$GITHUB_REPOSITORY"/}"

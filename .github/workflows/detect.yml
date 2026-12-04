@@ -51,11 +51,19 @@ jobs:
       languages: ${{ steps.resolve.outputs.languages }}
       go_patterns: ${{ steps.resolve.outputs.go_patterns }}
     steps:
-      # No checkout: changed files come from the pull request API. In a
-      # stack that is the layer's own diff against the layer below.
+      # No checkout on a pull request: changed files come from the pull
+      # request API. In a stack that is the layer's own diff against the
+      # layer below. A push (codeql.yml) has no such API: the detect steps
+      # run git diff from the commit before the push to the new head, and
+      # git needs the checkout.
       #
       # `some-with-excludes` on every step: the default `some` compiles each
       # `!glob` as a negation that matches every other path.
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name != 'pull_request'
+        with:
+          fetch-depth: 0
 
       # The gating wiring itself, and the actions the jobs run.
       - name: Part ci
