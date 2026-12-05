@@ -19,13 +19,13 @@ certificates, signing keys, and server TLS certificates the control plane uses.
 ### Options
 
 ```
-  -h, --help   help for auth
+  -h, --help[=true|false]   help for auth
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

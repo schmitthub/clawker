@@ -65,7 +65,7 @@ Workspace modes:
 ### Options
 
 ```
-  -D, --debug   Enable debug logging
-  -h, --help    help for clawker
+  -D, --debug[=true|false]   Enable debug logging
+  -h, --help[=true|false]    help for clawker
 ```
 

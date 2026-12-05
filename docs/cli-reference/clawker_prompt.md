@@ -32,13 +32,13 @@ runtime-mounted state can print it host-side and place it themselves.
 ### Options
 
 ```
-  -h, --help   help for prompt
+  -h, --help[=true|false]   help for prompt
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

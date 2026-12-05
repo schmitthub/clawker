@@ -37,15 +37,15 @@ clawker plugin install [flags]
 ### Options
 
 ```
-      --harness string   Target harness: claude, codex, opencode, or pi (default "claude")
-  -h, --help             help for install
-  -s, --scope string     Installation scope: user, project, or local (claude only) (default "user")
+      --harness string      Target harness: claude, codex, opencode, or pi (default "claude")
+  -h, --help[=true|false]   help for install
+  -s, --scope string        Installation scope: user, project, or local (claude only) (default "user")
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

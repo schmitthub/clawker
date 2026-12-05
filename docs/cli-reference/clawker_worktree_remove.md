@@ -37,14 +37,14 @@ clawker worktree remove BRANCH [BRANCH...] [flags]
 ### Options
 
 ```
-      --delete-branch   Also delete the branch after removing the worktree
-  -h, --help            help for remove
+      --delete-branch[=true|false]   Also delete the branch after removing the worktree
+  -h, --help[=true|false]            help for remove
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

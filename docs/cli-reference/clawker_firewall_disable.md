@@ -25,14 +25,14 @@ clawker firewall disable [flags]
 ### Options
 
 ```
-      --agent string   Agent name to identify the container
-  -h, --help           help for disable
+      --agent string        Agent name to identify the container
+  -h, --help[=true|false]   help for disable
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

@@ -40,15 +40,15 @@ clawker worktree list [flags]
 ### Options
 
 ```
-  -a, --all     List worktrees across all registered projects
-  -h, --help    help for list
-  -q, --quiet   Only display branch names
+  -a, --all[=true|false]     List worktrees across all registered projects
+  -h, --help[=true|false]    help for list
+  -q, --quiet[=true|false]   Only display branch names
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

@@ -50,16 +50,16 @@ clawker container remove [OPTIONS] CONTAINER [CONTAINER...] [flags]
 ### Options
 
 ```
-      --agent     Treat arguments as agent names (resolves to clawker.<project>.<agent>)
-  -f, --force     Force remove running containers
-  -h, --help      help for remove
-  -v, --volumes   Remove associated volumes
+      --agent[=true|false]     Treat arguments as agent names (resolves to clawker.<project>.<agent>)
+  -f, --force[=true|false]     Force remove running containers
+  -h, --help[=true|false]      help for remove
+  -v, --volumes[=true|false]   Remove associated volumes
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

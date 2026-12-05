@@ -31,13 +31,13 @@ clawker controlplane up [flags]
 ### Options
 
 ```
-  -h, --help   help for up
+  -h, --help[=true|false]   help for up
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

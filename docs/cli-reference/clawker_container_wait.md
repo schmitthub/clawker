@@ -37,14 +37,14 @@ clawker container wait [OPTIONS] CONTAINER [CONTAINER...] [flags]
 ### Options
 
 ```
-      --agent   Use agent name (resolves to clawker.<project>.<agent>)
-  -h, --help    help for wait
+      --agent[=true|false]   Use agent name (resolves to clawker.<project>.<agent>)
+  -h, --help[=true|false]    help for wait
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

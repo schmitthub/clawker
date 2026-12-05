@@ -25,13 +25,13 @@ clawker firewall reload [flags]
 ### Options
 
 ```
-  -h, --help   help for reload
+  -h, --help[=true|false]   help for reload
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

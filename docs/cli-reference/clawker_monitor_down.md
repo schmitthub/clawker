@@ -37,14 +37,14 @@ clawker monitor down [flags]
 ### Options
 
 ```
-  -h, --help      help for down
-  -v, --volumes   Remove named volumes (next 'monitor up' re-runs bootstrap to reapply index templates, ISM policies, and Dashboards saved objects)
+  -h, --help[=true|false]      help for down
+  -v, --volumes[=true|false]   Remove named volumes (next 'monitor up' re-runs bootstrap to reapply index templates, ISM policies, and Dashboards saved objects)
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

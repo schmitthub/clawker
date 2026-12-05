@@ -24,13 +24,13 @@ clawker licenses [flags]
 ### Options
 
 ```
-  -h, --help   help for licenses
+  -h, --help[=true|false]   help for licenses
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

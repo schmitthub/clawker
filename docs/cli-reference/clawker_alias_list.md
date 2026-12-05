@@ -29,16 +29,16 @@ clawker alias list [flags]
 ### Options
 
 ```
-      --format string   Output format: "json", "table", or a Go template
-  -h, --help            help for list
-      --json            Output as JSON (shorthand for --format json)
-  -q, --quiet           Only display alias names
+      --format string        Output format: "json", "table", or a Go template
+  -h, --help[=true|false]    help for list
+      --json[=true|false]    Output as JSON (shorthand for --format json)
+  -q, --quiet[=true|false]   Only display alias names
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

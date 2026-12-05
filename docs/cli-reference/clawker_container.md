@@ -55,13 +55,13 @@ container management commands.
 ### Options
 
 ```
-  -h, --help   help for container
+  -h, --help[=true|false]   help for container
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

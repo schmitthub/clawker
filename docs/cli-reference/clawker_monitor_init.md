@@ -39,14 +39,14 @@ clawker monitor init [flags]
 ### Options
 
 ```
-  -f, --force   Overwrite existing configuration files
-  -h, --help    help for init
+  -f, --force[=true|false]   Overwrite existing configuration files
+  -h, --help[=true|false]    help for init
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

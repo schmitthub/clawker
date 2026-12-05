@@ -49,18 +49,18 @@ clawker image list [flags]
 ### Options
 
 ```
-  -a, --all                  Show all images (default hides intermediate images)
+  -a, --all[=true|false]     Show all images (default hides intermediate images)
       --filter stringArray   Filter output (key=value, repeatable)
       --format string        Output format: "json", "table", or a Go template
-  -h, --help                 help for list
-      --json                 Output as JSON (shorthand for --format json)
-  -q, --quiet                Only display IDs
+  -h, --help[=true|false]    help for list
+      --json[=true|false]    Output as JSON (shorthand for --format json)
+  -q, --quiet[=true|false]   Only display IDs
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

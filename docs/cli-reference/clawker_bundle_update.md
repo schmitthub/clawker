@@ -32,13 +32,13 @@ clawker bundle update [namespace.name] [flags]
 ### Options
 
 ```
-  -h, --help   help for update
+  -h, --help[=true|false]   help for update
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

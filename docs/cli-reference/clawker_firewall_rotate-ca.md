@@ -26,13 +26,13 @@ clawker firewall rotate-ca [flags]
 ### Options
 
 ```
-  -h, --help   help for rotate-ca
+  -h, --help[=true|false]   help for rotate-ca
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

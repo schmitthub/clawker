@@ -34,13 +34,13 @@ clawker firewall refresh [flags]
 ### Options
 
 ```
-  -h, --help   help for refresh
+  -h, --help[=true|false]   help for refresh
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

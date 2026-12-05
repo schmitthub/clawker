@@ -34,13 +34,13 @@ clawker prompt print [flags]
 ### Options
 
 ```
-  -h, --help   help for print
+  -h, --help[=true|false]   help for print
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

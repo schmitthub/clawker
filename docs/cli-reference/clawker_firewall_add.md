@@ -59,18 +59,18 @@ clawker firewall add <domain> [flags]
 ### Options
 
 ```
-      --action string     Action for the path rule: allow or deny (requires --path)
-  -h, --help              help for add
-      --methods strings   HTTP methods the path rule applies to (e.g. GET,HEAD); empty = all methods. Requires --path/--action; https/http/ws/wss only
-      --path string       URL path for a path-scoped rule: a literal prefix (e.g. /v1), or an RE2 regex if prefixed with ~ for exact matching (e.g. ~/repos/(a|b)/?); requires --action
-      --port string       Destination port: a single port (443) or an inclusive range (9000-9100); default: protocol-specific
-      --proto string      Protocol: https (default), http, ssh, tcp, or any opaque protocol name (default "https")
+      --action string       Action for the path rule: allow or deny (requires --path)
+  -h, --help[=true|false]   help for add
+      --methods strings     HTTP methods the path rule applies to (e.g. GET,HEAD); empty = all methods. Requires --path/--action; https/http/ws/wss only
+      --path string         URL path for a path-scoped rule: a literal prefix (e.g. /v1), or an RE2 regex if prefixed with ~ for exact matching (e.g. ~/repos/(a|b)/?); requires --action
+      --port string         Destination port: a single port (443) or an inclusive range (9000-9100); default: protocol-specific
+      --proto string        Protocol: https (default), http, ssh, tcp, or any opaque protocol name (default "https")
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

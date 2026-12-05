@@ -41,14 +41,14 @@ clawker auth rotate [flags]
 ### Options
 
 ```
-      --force   Regenerate all auth material even if valid
-  -h, --help    help for rotate
+      --force[=true|false]   Regenerate all auth material even if valid
+  -h, --help[=true|false]    help for rotate
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also
