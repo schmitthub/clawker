@@ -36,19 +36,19 @@ clawker network create [OPTIONS] NETWORK [flags]
 ### Options
 
 ```
-      --attachable          Enable manual container attachment
-      --driver string       Driver to manage the network (default "bridge")
-  -h, --help                help for create
-      --internal            Restrict external access to the network
-      --ipv6                Enable IPv6 networking
-      --label stringArray   Set metadata for a network
-  -o, --opt stringArray     Set driver specific options
+      --attachable[=true|false]   Enable manual container attachment
+      --driver string             Driver to manage the network (default "bridge")
+  -h, --help[=true|false]         help for create
+      --internal[=true|false]     Restrict external access to the network
+      --ipv6[=true|false]         Enable IPv6 networking
+      --label stringArray         Set metadata for a network
+  -o, --opt stringArray           Set driver specific options
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

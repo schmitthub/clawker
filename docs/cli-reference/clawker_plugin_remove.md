@@ -38,15 +38,15 @@ clawker plugin remove [flags]
 ### Options
 
 ```
-      --harness string   Target harness: claude, codex, opencode, or pi (default "claude")
-  -h, --help             help for remove
-  -s, --scope string     Uninstall from scope: user, project, or local (claude only) (default "user")
+      --harness string      Target harness: claude, codex, opencode, or pi (default "claude")
+  -h, --help[=true|false]   help for remove
+  -s, --scope string        Uninstall from scope: user, project, or local (claude only) (default "user")
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

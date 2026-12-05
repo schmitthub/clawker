@@ -39,14 +39,14 @@ clawker volume remove VOLUME [VOLUME...] [flags]
 ### Options
 
 ```
-  -f, --force   Force removal of volumes
-  -h, --help    help for remove
+  -f, --force[=true|false]   Force removal of volumes
+  -h, --help[=true|false]    help for remove
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

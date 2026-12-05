@@ -38,14 +38,14 @@ clawker project register [project-name] [flags]
 ### Options
 
 ```
-  -h, --help   help for register
-  -y, --yes    Non-interactive mode, use directory name as project name
+  -h, --help[=true|false]   help for register
+  -y, --yes[=true|false]    Non-interactive mode, use directory name as project name
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

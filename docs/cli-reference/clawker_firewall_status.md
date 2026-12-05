@@ -31,16 +31,16 @@ clawker firewall status [flags]
 ### Options
 
 ```
-      --format string   Output format: "json", "table", or a Go template
-  -h, --help            help for status
-      --json            Output as JSON (shorthand for --format json)
-  -q, --quiet           Only display IDs
+      --format string        Output format: "json", "table", or a Go template
+  -h, --help[=true|false]    help for status
+      --json[=true|false]    Output as JSON (shorthand for --format json)
+  -q, --quiet[=true|false]   Only display IDs
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

@@ -39,14 +39,14 @@ clawker project remove NAME [NAME...] [flags]
 ### Options
 
 ```
-  -h, --help   help for remove
-  -y, --yes    Skip confirmation prompt
+  -h, --help[=true|false]   help for remove
+  -y, --yes[=true|false]    Skip confirmation prompt
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

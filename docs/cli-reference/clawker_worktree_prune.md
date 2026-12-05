@@ -35,14 +35,14 @@ clawker worktree prune [flags]
 ### Options
 
 ```
-      --dry-run   Show what would be pruned without removing
-  -h, --help      help for prune
+      --dry-run[=true|false]   Show what would be pruned without removing
+  -h, --help[=true|false]      help for prune
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

@@ -45,16 +45,16 @@ clawker container inspect [OPTIONS] CONTAINER [CONTAINER...] [flags]
 ### Options
 
 ```
-      --agent           Use agent name (resolves to clawker.<project>.<agent>)
-  -f, --format string   Format output using a Go template
-  -h, --help            help for inspect
-  -s, --size            Display total file sizes
+      --agent[=true|false]   Use agent name (resolves to clawker.<project>.<agent>)
+  -f, --format string        Format output using a Go template
+  -h, --help[=true|false]    help for inspect
+  -s, --size[=true|false]    Display total file sizes
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

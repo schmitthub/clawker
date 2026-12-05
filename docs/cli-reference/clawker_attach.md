@@ -41,17 +41,17 @@ clawker attach CONTAINER [flags]
 ### Options
 
 ```
-      --agent                Treat argument as agent name (resolves to clawker.<project>.<agent>)
-      --detach-keys string   Override the key sequence for detaching a container
-  -h, --help                 help for attach
-      --no-stdin             Do not attach STDIN
-      --sig-proxy            Proxy all received signals to the process (default true)
+      --agent[=true|false]       Treat argument as agent name (resolves to clawker.<project>.<agent>)
+      --detach-keys string       Override the key sequence for detaching a container
+  -h, --help[=true|false]        help for attach
+      --no-stdin[=true|false]    Do not attach STDIN
+      --sig-proxy[=true|false]   Proxy all received signals to the process (default true)
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

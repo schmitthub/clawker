@@ -29,13 +29,13 @@ clawker image inspect IMAGE [IMAGE...] [flags]
 ### Options
 
 ```
-  -h, --help   help for inspect
+  -h, --help[=true|false]   help for inspect
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

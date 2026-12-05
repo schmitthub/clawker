@@ -39,14 +39,14 @@ clawker alias set <alias> <expansion> [flags]
 ### Options
 
 ```
-      --clobber   Overwrite an existing alias
-  -h, --help      help for set
+      --clobber[=true|false]   Overwrite an existing alias
+  -h, --help[=true|false]      help for set
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

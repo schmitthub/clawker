@@ -45,15 +45,15 @@ clawker image remove IMAGE [IMAGE...] [flags]
 ### Options
 
 ```
-  -f, --force      Force removal of the image
-  -h, --help       help for remove
-      --no-prune   Do not delete untagged parents
+  -f, --force[=true|false]      Force removal of the image
+  -h, --help[=true|false]       help for remove
+      --no-prune[=true|false]   Do not delete untagged parents
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

@@ -38,14 +38,14 @@ clawker image build [flags]
 
 ```
       --build-arg stringArray   Set build-time variables (format: KEY=VALUE)
-  -h, --help                    help for build
+  -h, --help[=true|false]       help for build
       --iidfile string          Write the built image's ID/digest to this file (docker buildx --iidfile shape)
       --label stringArray       Set metadata for the image (format: KEY=VALUE)
       --network string          Set the networking mode for the RUN instructions during build
-      --no-cache                Do not use cache when building the image
+      --no-cache[=true|false]   Do not use cache when building the image
       --progress string         Set type of progress output (auto, plain, tty, none) (default "auto")
-      --pull                    Always attempt to pull a newer version of the base image
-  -q, --quiet                   Suppress the build output
+      --pull[=true|false]       Always attempt to pull a newer version of the base image
+  -q, --quiet[=true|false]      Suppress the build output
   -t, --tag stringArray         Harness to build, or an extra ref whose tag names one (format: HARNESS or name:HARNESS)
       --target string           Set the target build stage to build
 ```
@@ -53,7 +53,7 @@ clawker image build [flags]
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

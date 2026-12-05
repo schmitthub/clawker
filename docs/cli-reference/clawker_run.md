@@ -80,7 +80,7 @@ clawker run [OPTIONS] IMAGE [COMMAND] [ARG...] [flags]
       --cpus decimal                        Number of CPUs (e.g., 1.5)
       --cpuset-cpus string                  CPUs in which to allow execution (0-3, 0,1)
       --cpuset-mems string                  MEMs in which to allow execution (0-3, 0,1)
-      --detach                              Run container in background and print container ID
+      --detach[=true|false]                 Run container in background and print container ID
       --device device                       Add a host device to the container
       --device-cgroup-rule stringArray      Add a rule to the cgroup allowed devices list
       --device-read-bps throttle-device     Limit read rate (bytes per second) from a device
@@ -103,10 +103,10 @@ clawker run [OPTIONS] IMAGE [COMMAND] [ARG...] [flags]
       --health-start-interval duration      Time between running the check during the start period
       --health-start-period duration        Start period for the container to initialize (e.g., 5s)
       --health-timeout duration             Maximum time to allow one check to run (e.g., 30s)
-  -h, --help                                help for run
+  -h, --help[=true|false]                   help for run
       --hostname string                     Container hostname
-      --init                                Run an init inside the container that forwards signals and reaps processes
-  -i, --interactive                         Keep STDIN open even if not attached
+      --init[=true|false]                   Run an init inside the container that forwards signals and reaps processes
+  -i, --interactive[=true|false]            Keep STDIN open even if not attached
       --io-maxbandwidth bytes               Maximum IO bandwidth limit for the system drive (Windows only)
       --io-maxiops uint                     Maximum IOps limit for the system drive (Windows only)
       --ip string                           IPv4 address (e.g., 172.30.100.104)
@@ -129,17 +129,17 @@ clawker run [OPTIONS] IMAGE [COMMAND] [ARG...] [flags]
       --name string                         Same as --agent; provided for Docker CLI familiarity (mutually exclusive with --agent)
       --network network                     Connect a container to a network
       --network-alias stringArray           Add network-scoped alias for the container
-      --no-healthcheck                      Disable any container-specified HEALTHCHECK
-      --oom-kill-disable                    Disable OOM Killer
+      --no-healthcheck[=true|false]         Disable any container-specified HEALTHCHECK
+      --oom-kill-disable[=true|false]       Disable OOM Killer
       --oom-score-adj int                   Tune host's OOM preferences (-1000 to 1000)
       --pid string                          PID namespace to use
       --pids-limit int                      Tune container pids limit (set -1 for unlimited) (default 4096)
-      --privileged                          Give extended privileges to this container
+      --privileged[=true|false]             Give extended privileges to this container
   -p, --publish port                        Publish container port(s) to host
-  -P, --publish-all                         Publish all exposed ports to random ports
-      --read-only                           Mount the container's root filesystem as read only
+  -P, --publish-all[=true|false]            Publish all exposed ports to random ports
+      --read-only[=true|false]              Mount the container's root filesystem as read only
       --restart string                      Restart policy (no, always, on-failure[:max-retries], unless-stopped)
-      --rm                                  Automatically remove container when it exits
+      --rm[=true|false]                     Automatically remove container when it exits
       --runtime string                      Runtime to use for this container
       --security-opt stringArray            Security options
       --shm-size bytes                      Size of /dev/shm
@@ -148,7 +148,7 @@ clawker run [OPTIONS] IMAGE [COMMAND] [ARG...] [flags]
       --storage-opt stringArray             Storage driver options for the container
       --sysctl map                          Sysctl options
       --tmpfs stringArray                   Mount a tmpfs directory (e.g., /tmp:rw,size=64m)
-  -t, --tty                                 Allocate a pseudo-TTY
+  -t, --tty[=true|false]                    Allocate a pseudo-TTY
       --ulimit ulimit                       Ulimit options
   -u, --user string                         Username or UID
       --userns string                       User namespace to use
@@ -163,7 +163,7 @@ clawker run [OPTIONS] IMAGE [COMMAND] [ARG...] [flags]
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

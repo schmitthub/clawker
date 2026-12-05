@@ -48,13 +48,13 @@ Worktrees are created automatically when using 'clawker run --worktree `<branch>
 ### Options
 
 ```
-  -h, --help   help for worktree
+  -h, --help[=true|false]   help for worktree
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

@@ -28,13 +28,13 @@ clawker controlplane down [flags]
 ### Options
 
 ```
-  -h, --help   help for down
+  -h, --help[=true|false]   help for down
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

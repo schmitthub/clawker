@@ -45,14 +45,14 @@ clawker monitor up [flags]
 ### Options
 
 ```
-      --detach   Run in detached mode (default true)
-  -h, --help     help for up
+      --detach[=true|false]   Run in detached mode (default true)
+  -h, --help[=true|false]     help for up
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

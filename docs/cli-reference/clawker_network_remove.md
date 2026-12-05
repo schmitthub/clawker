@@ -39,14 +39,14 @@ clawker network remove NETWORK [NETWORK...] [flags]
 ### Options
 
 ```
-  -f, --force   Force removal (reserved for future use)
-  -h, --help    help for remove
+  -f, --force[=true|false]   Force removal (reserved for future use)
+  -h, --help[=true|false]    help for remove
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

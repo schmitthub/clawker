@@ -51,19 +51,19 @@ clawker project init [project-name] [flags]
 ### Options
 
 ```
-  -f, --force                 Overwrite existing configuration files
+  -f, --force[=true|false]    Overwrite existing configuration files
       --git-protocol string   Git protocol: https, ssh (requires --yes)
-  -h, --help                  help for init
-      --no-gpg                Disable GPG agent forwarding (requires --yes)
+  -h, --help[=true|false]     help for init
+      --no-gpg[=true|false]   Disable GPG agent forwarding (requires --yes)
       --preset string         Select a language preset (requires --yes)
       --vcs string            VCS provider: github, gitlab, bitbucket (requires --yes)
-  -y, --yes                   Non-interactive mode, accept all defaults
+  -y, --yes[=true|false]      Non-interactive mode, accept all defaults
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

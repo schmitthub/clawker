@@ -47,15 +47,15 @@ clawker firewall prune [flags]
 ### Options
 
 ```
-  -a, --all    Remove every rule without re-syncing from project config
-  -h, --help   help for prune
-  -y, --yes    Do not prompt for confirmation
+  -a, --all[=true|false]    Remove every rule without re-syncing from project config
+  -h, --help[=true|false]   help for prune
+  -y, --yes[=true|false]    Do not prompt for confirmation
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

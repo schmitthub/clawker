@@ -40,16 +40,16 @@ clawker firewall bypass <duration> [flags]
 ### Options
 
 ```
-      --agent string      Agent name to identify the container
-  -h, --help              help for bypass
-      --non-interactive   Start bypass in background (use --stop to cancel)
-      --stop              Stop an active bypass (re-enables firewall)
+      --agent string                   Agent name to identify the container
+  -h, --help[=true|false]              help for bypass
+      --non-interactive[=true|false]   Start bypass in background (use --stop to cancel)
+      --stop[=true|false]              Stop an active bypass (re-enables firewall)
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also
