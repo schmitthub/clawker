@@ -43,13 +43,13 @@ image management commands.
 ### Options
 
 ```
-  -h, --help   help for image
+  -h, --help[=true|false]   help for image
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

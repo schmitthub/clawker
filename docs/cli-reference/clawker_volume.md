@@ -37,13 +37,13 @@ configuration, and command history between container runs.
 ### Options
 
 ```
-  -h, --help   help for volume
+  -h, --help[=true|false]   help for volume
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

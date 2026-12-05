@@ -28,14 +28,14 @@ clawker plugin show [flags]
 ### Options
 
 ```
-      --harness string   Target harness: claude, codex, opencode, or pi (default "claude")
-  -h, --help             help for show
+      --harness string      Target harness: claude, codex, opencode, or pi (default "claude")
+  -h, --help[=true|false]   help for show
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

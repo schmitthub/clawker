@@ -36,13 +36,13 @@ clawker bundle remove <namespace.name> [flags]
 ### Options
 
 ```
-  -h, --help   help for remove
+  -h, --help[=true|false]   help for remove
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

@@ -32,14 +32,14 @@ clawker network prune [OPTIONS] [flags]
 ### Options
 
 ```
-  -f, --force   Do not prompt for confirmation
-  -h, --help    help for prune
+  -f, --force[=true|false]   Do not prompt for confirmation
+  -h, --help[=true|false]    help for prune
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

@@ -38,14 +38,14 @@ clawker bundle validate <dir> [flags]
 ### Options
 
 ```
-  -h, --help     help for validate
-      --strict   Treat advisory warnings as validation failures
+  -h, --help[=true|false]     help for validate
+      --strict[=true|false]   Treat advisory warnings as validation failures
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

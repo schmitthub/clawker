@@ -37,7 +37,7 @@ clawker volume create [OPTIONS] [VOLUME] [flags]
 
 ```
   -d, --driver string       Specify volume driver name (default "local")
-  -h, --help                help for create
+  -h, --help[=true|false]   help for create
       --label stringArray   Set metadata for a volume
   -o, --opt stringArray     Set driver specific options
 ```
@@ -45,7 +45,7 @@ clawker volume create [OPTIONS] [VOLUME] [flags]
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

@@ -57,13 +57,13 @@ are seeded onto the stack by 'monitor up' (or applied to a running stack by
 ### Options
 
 ```
-  -h, --help   help for monitor
+  -h, --help[=true|false]   help for monitor
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

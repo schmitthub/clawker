@@ -43,20 +43,20 @@ clawker bundle install [source] [flags]
 ### Options
 
 ```
-      --auto-update     Refetch this bundle when its source version changes
-  -h, --help            help for install
-      --local           Write to the uncommitted project clawker.local.yaml
-      --project         Write to the project clawker.yaml
-      --ref string      Branch or tag to fetch from a remote source
-      --sha string      Full 40-character commit SHA to pin a remote source
-      --subdir string   Repository subdirectory holding the bundle (monorepo)
-      --user            Write to the user config-dir clawker.yaml (default)
+      --auto-update[=true|false]   Refetch this bundle when its source version changes
+  -h, --help[=true|false]          help for install
+      --local[=true|false]         Write to the uncommitted project clawker.local.yaml
+      --project[=true|false]       Write to the project clawker.yaml
+      --ref string                 Branch or tag to fetch from a remote source
+      --sha string                 Full 40-character commit SHA to pin a remote source
+      --subdir string              Repository subdirectory holding the bundle (monorepo)
+      --user[=true|false]          Write to the user config-dir clawker.yaml (default)
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

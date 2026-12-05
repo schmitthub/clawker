@@ -52,21 +52,21 @@ clawker exec [OPTIONS] CONTAINER COMMAND [ARG...] [flags]
 ### Options
 
 ```
-      --agent             Use agent name as first argument (resolves to clawker.<project>.<agent>)
-      --detach            Detached mode: run command in the background
-  -e, --env stringArray   Set environment variables
-  -h, --help              help for exec
-  -i, --interactive       Keep STDIN open even if not attached
-      --privileged        Give extended privileges to the command
-  -t, --tty               Allocate a pseudo-TTY
-  -u, --user string       Username or UID (format: <name|uid>[:<group|gid>])
-  -w, --workdir string    Working directory inside the container
+      --agent[=true|false]         Use agent name as first argument (resolves to clawker.<project>.<agent>)
+      --detach[=true|false]        Detached mode: run command in the background
+  -e, --env stringArray            Set environment variables
+  -h, --help[=true|false]          help for exec
+  -i, --interactive[=true|false]   Keep STDIN open even if not attached
+      --privileged[=true|false]    Give extended privileges to the command
+  -t, --tty[=true|false]           Allocate a pseudo-TTY
+  -u, --user string                Username or UID (format: <name|uid>[:<group|gid>])
+  -w, --workdir string             Working directory inside the container
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

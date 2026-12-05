@@ -33,14 +33,14 @@ clawker network inspect NETWORK [NETWORK...] [flags]
 ### Options
 
 ```
-  -h, --help      help for inspect
-  -v, --verbose   Verbose output for swarm networks
+  -h, --help[=true|false]      help for inspect
+  -v, --verbose[=true|false]   Verbose output for swarm networks
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

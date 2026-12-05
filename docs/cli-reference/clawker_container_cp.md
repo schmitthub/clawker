@@ -50,17 +50,17 @@ clawker container cp [OPTIONS] CONTAINER:SRC_PATH DEST_PATH
 ### Options
 
 ```
-      --agent         Treat container names as agent names (resolves to clawker.<project>.<agent>)
-  -a, --archive       Archive mode (copy all uid/gid information)
-      --copy-uidgid   Copy UID/GID from source to destination (same as -a)
-  -L, --follow-link   Always follow symbol link in SRC_PATH
-  -h, --help          help for cp
+      --agent[=true|false]         Treat container names as agent names (resolves to clawker.<project>.<agent>)
+  -a, --archive[=true|false]       Archive mode (copy all uid/gid information)
+      --copy-uidgid[=true|false]   Copy UID/GID from source to destination (same as -a)
+  -L, --follow-link[=true|false]   Always follow symbol link in SRC_PATH
+  -h, --help[=true|false]          help for cp
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

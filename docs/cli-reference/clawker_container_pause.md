@@ -39,14 +39,14 @@ clawker container pause [CONTAINER...] [flags]
 ### Options
 
 ```
-      --agent   Treat arguments as agent names (resolves to clawker.<project>.<agent>)
-  -h, --help    help for pause
+      --agent[=true|false]   Treat arguments as agent names (resolves to clawker.<project>.<agent>)
+  -h, --help[=true|false]    help for pause
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

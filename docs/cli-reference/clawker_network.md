@@ -37,13 +37,13 @@ Manage clawker networks.
 ### Options
 
 ```
-  -h, --help   help for network
+  -h, --help[=true|false]   help for network
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

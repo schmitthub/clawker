@@ -35,15 +35,15 @@ clawker image prune [OPTIONS] [flags]
 ### Options
 
 ```
-  -a, --all     Remove all unused images, not just dangling ones
-  -f, --force   Do not prompt for confirmation
-  -h, --help    help for prune
+  -a, --all[=true|false]     Remove all unused images, not just dangling ones
+  -f, --force[=true|false]   Do not prompt for confirmation
+  -h, --help[=true|false]    help for prune
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

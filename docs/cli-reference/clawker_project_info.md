@@ -29,14 +29,14 @@ clawker project info NAME [flags]
 ### Options
 
 ```
-  -h, --help   help for info
-      --json   Output as JSON
+  -h, --help[=true|false]   help for info
+      --json[=true|false]   Output as JSON
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

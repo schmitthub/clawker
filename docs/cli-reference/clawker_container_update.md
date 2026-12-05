@@ -46,7 +46,7 @@ clawker container update [OPTIONS] [CONTAINER...] [flags]
 ### Options
 
 ```
-      --agent                      Use agent name (resolves to clawker.<project>.<agent>)
+      --agent[=true|false]         Use agent name (resolves to clawker.<project>.<agent>)
       --blkio-weight uint16        Block IO (relative weight), between 10 and 1000, or 0 to disable (default 0)
       --cpu-period int             Limit CPU CFS (Completely Fair Scheduler) period
       --cpu-quota int              Limit CPU CFS (Completely Fair Scheduler) quota
@@ -56,7 +56,7 @@ clawker container update [OPTIONS] [CONTAINER...] [flags]
       --cpus decimal               Number of CPUs
       --cpuset-cpus string         CPUs in which to allow execution (0-3, 0,1)
       --cpuset-mems string         MEMs in which to allow execution (0-3, 0,1)
-  -h, --help                       help for update
+  -h, --help[=true|false]          help for update
   -m, --memory bytes               Memory limit
       --memory-reservation bytes   Memory soft limit
       --memory-swap bytes          Swap limit equal to memory plus swap: -1 to enable unlimited swap
@@ -67,7 +67,7 @@ clawker container update [OPTIONS] [CONTAINER...] [flags]
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

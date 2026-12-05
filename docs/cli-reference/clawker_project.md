@@ -47,13 +47,13 @@ Use 'clawker project init' to set up a new project in the current directory.
 ### Options
 
 ```
-  -h, --help   help for project
+  -h, --help[=true|false]   help for project
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

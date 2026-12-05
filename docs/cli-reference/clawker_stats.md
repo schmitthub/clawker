@@ -45,16 +45,16 @@ clawker stats [OPTIONS] [CONTAINER...] [flags]
 ### Options
 
 ```
-      --agent       Treat arguments as agent name (resolves to clawker.<project>.<agent>)
-  -h, --help        help for stats
-      --no-stream   Disable streaming stats and only pull the first result
-      --no-trunc    Do not truncate output
+      --agent[=true|false]       Treat arguments as agent name (resolves to clawker.<project>.<agent>)
+  -h, --help[=true|false]        help for stats
+      --no-stream[=true|false]   Disable streaming stats and only pull the first result
+      --no-trunc[=true|false]    Do not truncate output
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

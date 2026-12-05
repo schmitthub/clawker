@@ -46,20 +46,20 @@ clawker container logs [CONTAINER] [flags]
 ### Options
 
 ```
-      --agent          Treat argument as agent name (resolves to clawker.<project>.<agent>)
-      --details        Show extra details provided to logs
-  -f, --follow         Follow log output
-  -h, --help           help for logs
-      --since string   Show logs since timestamp (e.g., 2024-01-01T00:00:00Z) or relative (e.g., 42m)
-      --tail string    Number of lines to show from the end (default: all) (default "all")
-  -t, --timestamps     Show timestamps
-      --until string   Show logs before timestamp (e.g., 2024-01-01T00:00:00Z) or relative (e.g., 42m)
+      --agent[=true|false]        Treat argument as agent name (resolves to clawker.<project>.<agent>)
+      --details[=true|false]      Show extra details provided to logs
+  -f, --follow[=true|false]       Follow log output
+  -h, --help[=true|false]         help for logs
+      --since string              Show logs since timestamp (e.g., 2024-01-01T00:00:00Z) or relative (e.g., 42m)
+      --tail string               Number of lines to show from the end (default: all) (default "all")
+  -t, --timestamps[=true|false]   Show timestamps
+      --until string              Show logs before timestamp (e.g., 2024-01-01T00:00:00Z) or relative (e.g., 42m)
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

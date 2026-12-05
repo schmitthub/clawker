@@ -31,16 +31,16 @@ clawker firewall remove <domain> [flags]
 ### Options
 
 ```
-  -h, --help           help for remove
-      --path string    Remove a single path rule by its stored path (exact string match); omit to remove the whole entry
-      --port string    Destination port: a single port (443) or an inclusive range (9000-9100)
-      --proto string   L7 protocol (legacy 'tls' value translated to 'https') (default "https")
+  -h, --help[=true|false]   help for remove
+      --path string         Remove a single path rule by its stored path (exact string match); omit to remove the whole entry
+      --port string         Destination port: a single port (443) or an inclusive range (9000-9100)
+      --proto string        L7 protocol (legacy 'tls' value translated to 'https') (default "https")
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

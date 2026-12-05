@@ -43,16 +43,16 @@ clawker restart [OPTIONS] CONTAINER [CONTAINER...] [flags]
 ### Options
 
 ```
-      --agent           Treat arguments as agent names (resolves to clawker.<project>.<agent>)
-  -h, --help            help for restart
-  -s, --signal string   Signal to send (default: SIGTERM)
-  -t, --time int        Seconds to wait before killing the container (default 10)
+      --agent[=true|false]   Treat arguments as agent names (resolves to clawker.<project>.<agent>)
+  -h, --help[=true|false]    help for restart
+  -s, --signal string        Signal to send (default: SIGTERM)
+  -t, --time int             Seconds to wait before killing the container (default 10)
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

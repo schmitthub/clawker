@@ -35,13 +35,13 @@ clawker bundle prune [flags]
 ### Options
 
 ```
-  -h, --help   help for prune
+  -h, --help[=true|false]   help for prune
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also

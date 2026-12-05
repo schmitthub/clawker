@@ -34,14 +34,14 @@ clawker network list [flags]
 ### Options
 
 ```
-  -h, --help    help for list
-  -q, --quiet   Only display network names
+  -h, --help[=true|false]    help for list
+  -q, --quiet[=true|false]   Only display network names
 ```
 
 ### Options inherited from parent commands
 
 ```
-  -D, --debug   Enable debug logging
+  -D, --debug[=true|false]   Enable debug logging
 ```
 
 ### See also
