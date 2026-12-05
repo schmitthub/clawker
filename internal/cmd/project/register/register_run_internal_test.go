@@ -10,7 +10,6 @@ import (
 
 	"github.com/schmitthub/clawker/internal/cmdutil"
 	"github.com/schmitthub/clawker/internal/config"
-	configmocks "github.com/schmitthub/clawker/internal/config/mocks"
 	"github.com/schmitthub/clawker/internal/consts"
 	"github.com/schmitthub/clawker/internal/iostreams"
 	"github.com/schmitthub/clawker/internal/project"
@@ -43,7 +42,7 @@ func registerOpts(
 	return &RegisterOptions{
 		IOStreams:      ios,
 		Prompter:       func() *prompter.Prompter { return prompter.NewPrompter(ios) },
-		Config:         func() (config.Config, error) { return configmocks.NewBlankConfig(), nil },
+		Config:         func() (config.Config, error) { return config.NewConfig() },
 		ProjectManager: func() (project.ProjectManager, error) { return mgr, nil },
 		Name:           "demo",
 		Yes:            yes,
@@ -68,6 +67,17 @@ func TestProjectRegisterRun_BareDir(t *testing.T) {
 		require.NoError(t, projectRegisterRun(context.Background(), opts))
 		require.Len(t, mgr.RegisterCalls(), 1)
 		require.Contains(t, stderr(), userPath)
+	})
+
+	t.Run("registers with only the user-level local override file", func(t *testing.T) {
+		userPath := bareDirEnv(t)
+		localPath := filepath.Join(filepath.Dir(userPath), consts.ProjectLocalConfigFile)
+		require.NoError(t, os.WriteFile(localPath, []byte("{}\n"), 0o644))
+		opts, mgr, stderr := registerOpts(t, "", true)
+
+		require.NoError(t, projectRegisterRun(context.Background(), opts))
+		require.Len(t, mgr.RegisterCalls(), 1)
+		require.Contains(t, stderr(), localPath)
 	})
 
 	t.Run("declined confirmation aborts", func(t *testing.T) {

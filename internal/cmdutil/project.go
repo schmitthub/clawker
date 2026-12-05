@@ -6,6 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/schmitthub/clawker/internal/config"
 	"github.com/schmitthub/clawker/internal/project"
 )
 
@@ -46,12 +47,16 @@ func RunsAnywhere(cmd *cobra.Command) bool {
 }
 
 // RequireProject returns an error when the current directory is not inside
-// a registered project root. project.ErrNotInProject becomes a user-facing
-// error that names the commands that create a registration; other registry
-// errors are wrapped.
-func RequireProject(registry func() (project.Registry, error)) error {
+// a registered project root, or when no config file (project or user-level)
+// supplies the project's configuration. project.ErrNotInProject and
+// config.ErrNoConfigFound become user-facing errors that name the commands
+// that correct them; other errors are wrapped.
+func RequireProject(registry func() (project.Registry, error), cfgFn func() (config.Config, error)) error {
 	if registry == nil {
 		return errors.New("project registry not available")
+	}
+	if cfgFn == nil {
+		return errors.New("config not available")
 	}
 	reg, err := registry()
 	if err != nil {
@@ -65,6 +70,13 @@ func RequireProject(registry func() (project.Registry, error)) error {
 			)
 		}
 		return fmt.Errorf("resolving project root: %w", rootErr)
+	}
+	cfg, err := cfgFn()
+	if err != nil {
+		return fmt.Errorf("loading config: %w", err)
+	}
+	if fileErr := config.RequireConfigFile(cfg); fileErr != nil {
+		return fmt.Errorf("%w: run `clawker init` to create a project config", fileErr)
 	}
 	return nil
 }

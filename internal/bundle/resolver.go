@@ -66,6 +66,13 @@ func (r *Resolver) projectBase() string {
 	return filepath.Join(root, consts.DotClawkerDir)
 }
 
+// HasProjectBuildComponents reports whether the project tier supplies a loose
+// harness or stack: an image build input that belongs to one project.
+func (r *Resolver) HasProjectBuildComponents() bool {
+	base := r.projectBase()
+	return len(looseNames(base, ComponentHarness)) > 0 || len(looseNames(base, ComponentStack)) > 0
+}
+
 // Resolve resolves one component address of the given type to its backing
 // Component. A bare name resolves user loose > project loose > floor (stopping
 // at the first hit); a qualified namespace.bundle.component address resolves

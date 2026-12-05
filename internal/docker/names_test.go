@@ -1,9 +1,67 @@
 package docker
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/schmitthub/clawker/internal/config"
+	"github.com/schmitthub/clawker/internal/consts"
 )
+
+func TestImageProject(t *testing.T) {
+	tests := []struct {
+		name string
+		user string            // user-level clawker.yaml content
+		proj map[string]string // files under the project root
+		want string
+	}{
+		{name: "user-level inputs only share the global image", user: "{}\n", proj: nil, want: ""},
+		{
+			name: "project config file",
+			user: "{}\n",
+			proj: map[string]string{"." + consts.ProjectConfigFile: "{}\n"},
+			want: "demo",
+		},
+		{
+			name: "project loose stack",
+			user: "{}\n",
+			proj: map[string]string{".clawker/stacks/mine/stack.yaml": "description: x\n"},
+			want: "demo",
+		},
+		{
+			name: "project loose harness",
+			user: "{}\n",
+			proj: map[string]string{".clawker/harnesses/mine/harness.yaml": "{}\n"},
+			want: "demo",
+		},
+		{
+			name: "user-level COPY reads project files",
+			user: "build:\n  instructions:\n    copy:\n      - src: .npmrc\n        dest: /tmp/.npmrc\n",
+			proj: nil,
+			want: "demo",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			configDir, root := t.TempDir(), t.TempDir()
+			t.Setenv(consts.EnvConfigDir, configDir)
+			t.Chdir(root)
+			require.NoError(t, os.WriteFile(filepath.Join(configDir, consts.ProjectConfigFile), []byte(tc.user), 0o644))
+			for rel, content := range tc.proj {
+				path := filepath.Join(root, rel)
+				require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+				require.NoError(t, os.WriteFile(path, []byte(content), 0o644))
+			}
+			cfg, err := config.NewConfig(config.WithProjectRoot(root))
+			require.NoError(t, err)
+			require.Equal(t, tc.want, ImageProject(cfg, "demo"))
+		})
+	}
+}
 
 func TestValidateResourceName(t *testing.T) {
 	tests := []struct {

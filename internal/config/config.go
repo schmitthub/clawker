@@ -268,17 +268,6 @@ func NewConfig(opts ...NewConfigOption) (Config, error) {
 	if vErr := validateProjectNodes(projectStore); vErr != nil {
 		return nil, fmt.Errorf("config: validating project config: %w", vErr)
 	}
-	// Inside a project, at least one file must supply the configuration: a
-	// project file under the root, or the user-level file in the config dir.
-	// Daemons load with no anchor and keep their defaults-only behavior.
-	if options.projectRoot != "" && !hasFileLayer(projectStore.Layers()) {
-		userPath, pathErr := consts.UserProjectConfigFilePath()
-		if pathErr != nil {
-			return nil, fmt.Errorf("config: resolving user-level config path: %w", pathErr)
-		}
-		return nil, fmt.Errorf("config: %w: no %s under %s and no user-level %s",
-			ErrNoConfigFound, consts.ProjectConfigFile, options.projectRoot, userPath)
-	}
 
 	settingsOpts := []storage.Option{
 		storage.WithFilenames(consts.SettingsFile),
@@ -322,9 +311,39 @@ func WithDefaultSettingsYAML(yaml string) NewConfigOption {
 	}
 }
 
-// ErrNoConfigFound is returned by NewConfig when a project root is set but
-// neither a project config file nor the user-level config file exists.
+// ErrNoConfigFound is returned by RequireConfigFile when neither a project
+// config file nor the user-level config file exists.
 var ErrNoConfigFound = errors.New("no clawker configuration found")
+
+// RequireConfigFile returns ErrNoConfigFound when no file supplies cfg's
+// project configuration: no project file under the root and no user-level
+// file in the config dir. The root command calls it for commands that need
+// a project; NewConfig itself loads without a file, so setup and host-level
+// commands (init, settings) keep working.
+func RequireConfigFile(cfg Config) error {
+	if hasFileLayer(cfg.ProjectStore().Layers()) {
+		return nil
+	}
+	userPath, err := consts.UserProjectConfigFilePath()
+	if err != nil {
+		return fmt.Errorf("config: resolving user-level config path: %w", err)
+	}
+	return fmt.Errorf("config: %w: no %s under %s and no user-level %s",
+		ErrNoConfigFound, consts.ProjectConfigFile, cfg.ProjectRoot(), userPath)
+}
+
+// UserConfigFiles returns the paths of the loaded user-level project config
+// files (the layers in the config dir), highest priority first.
+func UserConfigFiles(cfg Config) []string {
+	prefix := filepath.Clean(consts.ConfigDir()) + string(filepath.Separator)
+	var paths []string
+	for _, l := range cfg.ProjectStore().Layers() {
+		if strings.HasPrefix(l.Path, prefix) {
+			paths = append(paths, l.Path)
+		}
+	}
+	return paths
+}
 
 // Scope tells which files supplied a loaded project configuration.
 type Scope string
@@ -333,7 +352,7 @@ const (
 	// ScopeProject: a config file under the project root is loaded.
 	ScopeProject Scope = "project"
 	// ScopeGlobal: only the user-level file in the config dir is loaded (or
-	// no file at all: daemons and in-memory test doubles).
+	// no file at all: daemons, setup commands and in-memory test doubles).
 	ScopeGlobal Scope = "global"
 )
 
