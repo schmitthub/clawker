@@ -1,4 +1,4 @@
-package bundler //nolint:testpackage // shares in-package test helpers (testConfig, newTestProjectGenerator)
+package bundler
 
 import (
 	"archive/tar"

@@ -292,12 +292,18 @@ func BaseImageTag(project string) string {
 	return imageRef(project, consts.ImageTagBase)
 }
 
+// globalImageRepo is the repository name of the global images. The build and
+// the image lookup must use the same name.
+func globalImageRepo() string {
+	if name := os.Getenv(consts.EnvGlobalImageName); name != "" {
+		return name
+	}
+	return NamePrefix
+}
+
 func imageRef(project, tag string) string {
 	if project == "" {
-		if name := os.Getenv(consts.EnvGlobalImageName); name != "" {
-			return name + ":" + tag
-		}
-		return NamePrefix + ":" + tag
+		return globalImageRepo() + ":" + tag
 	}
 	return fmt.Sprintf("%s-%s:%s", NamePrefix, project, tag)
 }

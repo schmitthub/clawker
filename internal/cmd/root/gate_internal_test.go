@@ -83,6 +83,7 @@ func TestProjectGate(t *testing.T) {
 		{name: "project register outside project", seed: "", args: []string{"project", "register"}, wantErr: false},
 		{name: "settings outside project", seed: "", args: []string{"settings", "get"}, wantErr: false},
 		{name: "help outside project", seed: "", args: []string{"help"}, wantErr: false},
+		{name: "completion script outside project", seed: "", args: []string{"completion", "bash"}, wantErr: false},
 		{
 			name:    "container inside project",
 			seed:    registered,
@@ -95,6 +96,7 @@ func TestProjectGate(t *testing.T) {
 			cmd, cmdErr := NewCmdRoot(gateFactory(t, tc.seed, cfg), "", "")
 			require.NoError(t, cmdErr)
 			cmd.InitDefaultHelpCmd()
+			cmd.InitDefaultCompletionCmd()
 			target, _, findErr := cmd.Find(tc.args)
 			require.NoError(t, findErr)
 

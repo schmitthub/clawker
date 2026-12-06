@@ -90,6 +90,12 @@ func TestUserLevelConfig_E2E(t *testing.T) {
 	require.Equal(t, t.Name(), inspect.Config.Labels[consts.LabelTestName],
 		"this build must own the global :default tag")
 
+	// The lookup behind `@` finds the image that the build made.
+	resolved, err := dc.ResolveImageWithSource(ctx, "", "")
+	require.NoError(t, err)
+	require.NotNil(t, resolved, "the global image must resolve after the build")
+	require.Equal(t, docker.DefaultAliasImageTag(""), resolved.Reference)
+
 	// No image of this test carries a per-project tag.
 	listOpts := new(client.ImageListOptions)
 	listOpts.Filters = make(client.Filters).Add("label", consts.LabelTestName+"="+t.Name())

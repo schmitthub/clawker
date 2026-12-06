@@ -368,8 +368,16 @@ func (c *configImpl) Scope() Scope {
 	if c.projectRoot == "" {
 		return ScopeGlobal
 	}
-	prefix := filepath.Clean(c.projectRoot) + string(filepath.Separator)
+	sep := string(filepath.Separator)
+	// The root "/" already ends with the separator.
+	prefix := strings.TrimSuffix(filepath.Clean(c.projectRoot), sep) + sep
+	configDir := filepath.Clean(consts.ConfigDir())
 	for _, l := range c.ProjectStore().Layers() {
+		// The user-level file is not a project file, also when the config
+		// dir is below the project root (a project at $HOME).
+		if filepath.Dir(l.Path) == configDir {
+			continue
+		}
 		if strings.HasPrefix(l.Path, prefix) {
 			return ScopeProject
 		}

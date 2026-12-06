@@ -616,8 +616,8 @@ func TestBuild_GlobalImageTakesNoProjectFiles(t *testing.T) {
 		return names
 	}
 
-	assert.Contains(t, baseContextNames("proj", "clawker-proj:base"), "project-file.txt")
-	assert.Equal(t, []string{bundler.BaseDockerfileName}, baseContextNames("", "clawker:base"))
+	assert.Contains(t, baseContextNames("proj", BaseImageTag("proj")), "project-file.txt")
+	assert.Equal(t, []string{bundler.BaseDockerfileName}, baseContextNames("", BaseImageTag("")))
 }
 
 // tarEntryNames lists the entry names of a tar archive.

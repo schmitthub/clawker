@@ -34,11 +34,11 @@ func MarkRunsAnywhere(cmds ...*cobra.Command) {
 // AnnotationRunsAnywhere. Cobra's own help and completion commands run
 // anywhere.
 func RunsAnywhere(cmd *cobra.Command) bool {
-	switch cmd.Name() {
-	case "help", "completion", cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd:
-		return true
-	}
 	for c := cmd; c != nil; c = c.Parent() {
+		switch c.Name() {
+		case "help", "completion", cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd:
+			return true
+		}
 		if _, ok := c.Annotations[AnnotationRunsAnywhere]; ok {
 			return true
 		}

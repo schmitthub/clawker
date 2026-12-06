@@ -827,6 +827,15 @@ func TestNewConfig_configFloor(t *testing.T) {
 		require.Equal(t, e.userPath(), UserConfigFile(cfg))
 	})
 
+	t.Run("config dir below the project root stays global scope", func(t *testing.T) {
+		e := newProjectEnv(t)
+		e.writeUser(t, "workspace:\n  default_mode: snapshot\n")
+		// The root is the parent of the config dir, as for a project at $HOME.
+		cfg, err := NewConfig(WithProjectRoot(filepath.Dir(e.configDir)))
+		require.NoError(t, err)
+		require.Equal(t, ScopeGlobal, cfg.Scope())
+	})
+
 	t.Run("no anchor skips the floor", func(t *testing.T) {
 		newProjectEnv(t)
 		cfg, err := NewConfig()

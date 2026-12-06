@@ -20,7 +20,7 @@ Both stores also pass `storage.WithHeader(schemaHeader(...))`, so every write st
 
 **Precedence** (highest to lowest): project `clawker.yaml` (walk-up: closest to CWD wins) > user `clawker.yaml` in config dir > defaults YAML string.
 
-**Config floor**: `NewConfig` loads without a file layer, so setup and host-level commands (`init`, `settings`) and daemons keep the defaults-only behavior. `RequireConfigFile(cfg)` is the floor: it returns `ErrNoConfigFound` naming both paths when no project file under the root and no user-level file is loaded. The root command calls it for each command that needs a project. `cfg.Scope()` reports `ScopeProject` when a layer sits under `cfg.ProjectRoot()`, else `ScopeGlobal`; `internal/docker.ImageProject` uses it.
+**Config floor**: `NewConfig` loads without a file layer, so setup and host-level commands (`init`, `settings`) and daemons keep the defaults-only behavior. `RequireConfigFile(cfg)` is the floor: it returns `ErrNoConfigFound` naming both paths when no project file under the root and no user-level file is loaded. The root command calls it for each command that needs a project. `cfg.Scope()` reports `ScopeProject` when a layer sits under `cfg.ProjectRoot()`, else `ScopeGlobal`. A layer in the config dir is the user-level file and never gives project scope, also when the config dir is below the root (a project at `$HOME`); `internal/docker.ImageProject` uses it.
 
 Config dir resolution: `CLAWKER_CONFIG_DIR` > `$XDG_CONFIG_HOME/clawker` > `$AppData/clawker` (Windows) > `~/.config/clawker`
 Data dir: `CLAWKER_DATA_DIR` > `$XDG_DATA_HOME/clawker` > `~/.local/share/clawker`
