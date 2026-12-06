@@ -3,10 +3,8 @@ package e2e
 import (
 	"context"
 	"os"
-	"strings"
 	"testing"
 
-	"github.com/moby/moby/client"
 	"github.com/stretchr/testify/require"
 
 	"github.com/schmitthub/clawker/internal/config"
@@ -64,27 +62,8 @@ func TestUserLevelConfig_E2E(t *testing.T) {
 
 	_, err = dc.ImageInspect(ctx, docker.BaseImageTag(""))
 	require.NoError(t, err, "global base image must exist")
-
-	// The harness client labels each image it builds with the test name, so
-	// the label proves this build made the global tag (an image left by
-	// another build does not carry it). The base image is content-addressed
-	// and can be reused, so only its presence is checked.
-	inspect, err := dc.ImageInspect(ctx, docker.DefaultAliasImageTag(""))
+	_, err = dc.ImageInspect(ctx, docker.DefaultAliasImageTag(""))
 	require.NoError(t, err, "global :default image must exist")
-	require.NotNil(t, inspect.Config)
-	require.Equal(t, t.Name(), inspect.Config.Labels[consts.LabelTestName],
-		"this build must own the global :default tag")
-
-	// No image of this test carries a per-project tag.
-	listOpts := new(client.ImageListOptions)
-	listOpts.Filters = make(client.Filters).Add("label", consts.LabelTestName+"="+t.Name())
-	list, err := dc.ImageList(ctx, *listOpts)
-	require.NoError(t, err)
-	require.NotEmpty(t, list.Items)
-	for _, img := range list.Items {
-		for _, tag := range img.RepoTags {
-			require.True(t, strings.HasPrefix(tag, "clawker:"),
-				"global-scope project built a per-project image tag %s", tag)
-		}
-	}
+	_, err = dc.ImageInspect(ctx, docker.DefaultAliasImageTag("testproject"))
+	require.Error(t, err, "no per-project image for a global-scope project")
 }

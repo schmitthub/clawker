@@ -2,21 +2,17 @@ package root
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/schmitthub/clawker/internal/cmdutil"
-	"github.com/schmitthub/clawker/internal/config"
-	"github.com/schmitthub/clawker/internal/consts"
 	"github.com/schmitthub/clawker/internal/iostreams"
 	"github.com/schmitthub/clawker/internal/logger"
 	"github.com/schmitthub/clawker/internal/project"
 )
 
-func gateFactory(t *testing.T, seed string, cfg config.Config) *cmdutil.Factory {
+func gateFactory(t *testing.T, seed string) *cmdutil.Factory {
 	t.Helper()
 	tio, _, _, errOut := iostreams.Test()
 	t.Cleanup(func() {
@@ -30,44 +26,12 @@ func gateFactory(t *testing.T, seed string, cfg config.Config) *cmdutil.Factory 
 	f.IOStreams = tio
 	f.Logger = func() (*logger.Logger, error) { return logger.Nop(), nil }
 	f.ProjectRegistry = func() (project.Registry, error) { return reg, nil }
-	f.Config = func() (config.Config, error) { return cfg, nil }
 	return f
 }
 
 func TestProjectGate(t *testing.T) {
 	root := t.TempDir()
 	t.Chdir(root)
-	configDir := t.TempDir()
-	t.Setenv(consts.EnvConfigDir, configDir)
-	registered := fmt.Sprintf("projects:\n  - name: demo\n    root: %s\n", root)
-
-	// No config file anywhere: the gate refuses project commands, and setup
-	// commands still run so the user can create a file.
-	bare, err := config.NewConfig(config.WithProjectRoot(root))
-	require.NoError(t, err)
-	for _, tc := range []struct {
-		args    []string
-		wantErr bool
-	}{
-		{args: []string{"container", "list"}, wantErr: true},
-		{args: []string{"init"}, wantErr: false},
-		{args: []string{"settings", "get"}, wantErr: false},
-	} {
-		cmd, cmdErr := NewCmdRoot(gateFactory(t, registered, bare), "", "")
-		require.NoError(t, cmdErr)
-		target, _, findErr := cmd.Find(tc.args)
-		require.NoError(t, findErr)
-		gateErr := cmd.PersistentPreRunE(target, nil)
-		if tc.wantErr {
-			require.ErrorIs(t, gateErr, config.ErrNoConfigFound, "%v", tc.args)
-			continue
-		}
-		require.NoError(t, gateErr, "%v", tc.args)
-	}
-
-	require.NoError(t, os.WriteFile(filepath.Join(configDir, consts.ProjectConfigFile), []byte("{}\n"), 0o644))
-	cfg, err := config.NewConfig(config.WithProjectRoot(root))
-	require.NoError(t, err)
 
 	tests := []struct {
 		name    string
@@ -85,26 +49,26 @@ func TestProjectGate(t *testing.T) {
 		{name: "help outside project", seed: "", args: []string{"help"}, wantErr: false},
 		{
 			name:    "container inside project",
-			seed:    registered,
+			seed:    fmt.Sprintf("projects:\n  - name: demo\n    root: %s\n", root),
 			args:    []string{"container", "list"},
 			wantErr: false,
 		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			cmd, cmdErr := NewCmdRoot(gateFactory(t, tc.seed, cfg), "", "")
-			require.NoError(t, cmdErr)
+			cmd, err := NewCmdRoot(gateFactory(t, tc.seed), "", "")
+			require.NoError(t, err)
 			cmd.InitDefaultHelpCmd()
-			target, _, findErr := cmd.Find(tc.args)
-			require.NoError(t, findErr)
+			target, _, err := cmd.Find(tc.args)
+			require.NoError(t, err)
 
-			gateErr := cmd.PersistentPreRunE(target, nil)
+			err = cmd.PersistentPreRunE(target, nil)
 			if tc.wantErr {
-				require.ErrorIs(t, gateErr, project.ErrNotInProject)
-				require.Contains(t, gateErr.Error(), "clawker project register")
+				require.ErrorIs(t, err, project.ErrNotInProject)
+				require.Contains(t, err.Error(), "clawker project register")
 				return
 			}
-			require.NoError(t, gateErr)
+			require.NoError(t, err)
 		})
 	}
 }

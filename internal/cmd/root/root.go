@@ -52,14 +52,14 @@ Workspace modes:
 		Annotations: map[string]string{
 			"versionInfo": versioncmd.Format(version, buildDate),
 		},
-		// Every command runs inside a registered project that has a config
-		// file (its own or the user-level one) unless it, or an ancestor,
-		// carries cmdutil.AnnotationRunsAnywhere (see markRunsAnywhere below).
+		// Every command runs inside a registered project unless it, or an
+		// ancestor, carries cmdutil.AnnotationRunsAnywhere (see
+		// markRunsAnywhere below).
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 			if cmdutil.RunsAnywhere(cmd) {
 				return nil
 			}
-			return cmdutil.RequireProject(f.ProjectRegistry, f.Config)
+			return cmdutil.RequireProject(f.ProjectRegistry)
 		},
 		Version: f.Version,
 	}

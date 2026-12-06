@@ -797,13 +797,11 @@ func TestProjectInit_WritesOnlyWhatItSet(t *testing.T) {
 }
 
 func TestNewConfig_configFloor(t *testing.T) {
-	t.Run("no project file and no user file loads and fails the file requirement", func(t *testing.T) {
+	t.Run("no project file and no user file fails inside a project", func(t *testing.T) {
 		e := newProjectEnv(t)
-		cfg := e.load(t)
-		err := RequireConfigFile(cfg)
+		_, err := NewConfig(WithProjectRoot(e.root))
 		require.ErrorIs(t, err, ErrNoConfigFound)
 		require.Contains(t, err.Error(), e.userPath())
-		require.Empty(t, UserConfigFiles(cfg))
 	})
 
 	t.Run("user file alone gives global scope", func(t *testing.T) {
@@ -812,8 +810,6 @@ func TestNewConfig_configFloor(t *testing.T) {
 		cfg := e.load(t)
 		require.Equal(t, ScopeGlobal, ScopeOf(cfg))
 		require.Equal(t, ModeSnapshot, cfg.WorkspaceDefaultMode())
-		require.NoError(t, RequireConfigFile(cfg))
-		require.Equal(t, []string{e.userPath()}, UserConfigFiles(cfg))
 	})
 
 	t.Run("project file gives project scope", func(t *testing.T) {
@@ -823,8 +819,6 @@ func TestNewConfig_configFloor(t *testing.T) {
 		cfg := e.load(t)
 		require.Equal(t, ScopeProject, ScopeOf(cfg))
 		require.Equal(t, ModeBind, cfg.WorkspaceDefaultMode())
-		require.NoError(t, RequireConfigFile(cfg))
-		require.Equal(t, []string{e.userPath()}, UserConfigFiles(cfg))
 	})
 
 	t.Run("no anchor skips the floor", func(t *testing.T) {

@@ -180,10 +180,10 @@ cmdutil.ValidateFilterKeys(filters, []string{"reference"})
 const AnnotationRunsAnywhere = "runsAnywhere"
 func MarkRunsAnywhere(cmds ...*cobra.Command)                      // set the annotation
 func RunsAnywhere(cmd *cobra.Command) bool                        // cmd or an ancestor carries it; cobra help/completion always do
-func RequireProject(registry func() (project.Registry, error), cfgFn func() (config.Config, error)) error // ErrNotInProject / config.ErrNoConfigFound → user-facing error naming `clawker init` / `clawker project register`
+func RequireProject(registry func() (project.Registry, error)) error // ErrNotInProject → user-facing error naming `clawker init` / `clawker project register`
 ```
 
-The root command's `PersistentPreRunE` calls `RequireProject(f.ProjectRegistry, f.Config)` for every command that does not `RunsAnywhere`. It checks the registration, then the config floor (`config.RequireConfigFile`). Commands that act on host state or create a registration are marked in `internal/cmd/root/root.go` (`runsAnywhere`).
+The root command's `PersistentPreRunE` calls `RequireProject` for every command that does not `RunsAnywhere`. Commands that act on host state or create a registration are marked in `internal/cmd/root/root.go` (`runsAnywhere`).
 
 ## Worktree Flag Parsing (`worktree.go`)
 

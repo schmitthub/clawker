@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -98,12 +97,11 @@ func projectRegisterRun(ctx context.Context, opts *RegisterOptions) error {
 	// A directory without a project config registers with the user-level
 	// config file as its configuration.
 	if !shared.HasLocalProjectConfig(cfgGateway, wd) {
-		userFiles := config.UserConfigFiles(cfgGateway)
-		if len(userFiles) == 0 {
-			userPath, pathErr := consts.UserProjectConfigFilePath()
-			if pathErr != nil {
-				return fmt.Errorf("resolving user-level config path: %w", pathErr)
-			}
+		userPath, pathErr := consts.UserProjectConfigFilePath()
+		if pathErr != nil {
+			return fmt.Errorf("resolving user-level config path: %w", pathErr)
+		}
+		if _, statErr := os.Stat(userPath); statErr != nil {
 			return fmt.Errorf(
 				"no project config found in %s and no user-level config at %s"+
 					" — run 'clawker project init' first to create one",
@@ -111,7 +109,7 @@ func projectRegisterRun(ctx context.Context, opts *RegisterOptions) error {
 			)
 		}
 		fmt.Fprintf(ios.ErrOut, "%s No project config in %s; the user-level config %s applies\n",
-			cs.WarningIcon(), wd, strings.Join(userFiles, ", "))
+			cs.WarningIcon(), wd, userPath)
 		if !opts.Yes {
 			proceed, confirmErr := opts.Prompter().Confirm("Register with the user-level config?", true)
 			if confirmErr != nil {

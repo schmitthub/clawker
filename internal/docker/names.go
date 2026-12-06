@@ -6,7 +6,6 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/schmitthub/clawker/internal/bundle"
 	"github.com/schmitthub/clawker/internal/config"
 	"github.com/schmitthub/clawker/internal/consts"
 )
@@ -254,22 +253,15 @@ func HarnessVolumeName(project, agent, harness, volume string) (string, error) {
 }
 
 // ImageProject returns the project segment for image names: the project
-// name when the project supplies an image build input, or "" when every
-// build input is user-level, so those projects share the global
-// clawker:<tag> images instead of building a duplicate per project.
-//
-// Project build inputs: a config file under the project root, a loose
-// harness or stack under <root>/.clawker, and files a COPY instruction of
-// the user-level config reads from the project directory.
+// name when the project has its own config, or "" for a global-scope
+// project (configured only by the user-level clawker.yaml), so every such
+// project shares the global clawker:<tag> images instead of building a
+// duplicate per project.
 func ImageProject(cfg config.Config, project string) string {
-	if config.ScopeOf(cfg) == config.ScopeProject ||
-		bundle.NewResolver(cfg).HasProjectBuildComponents() {
-		return project
+	if config.ScopeOf(cfg) == config.ScopeGlobal {
+		return ""
 	}
-	if ins := cfg.BuildConfig().Instructions; ins != nil && len(ins.Copy) > 0 {
-		return project
-	}
-	return ""
+	return project
 }
 
 // ImageTag generates the legacy image tag: clawker-project:latest. New
