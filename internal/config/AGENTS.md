@@ -62,6 +62,7 @@ State dir: `CLAWKER_STATE_DIR` > `$XDG_STATE_HOME/clawker` > `~/.local/state/cla
 ```go
 func NewConfig(opts ...NewConfigOption) (Config, error)          // Full production loading (defaults + discovery + merge); loads without a file layer
 func RequireConfigFile(cfg Config) error                         // ErrNoConfigFound when no project file and no user-level file is loaded
+func UserConfigFile(cfg Config) string                          // Path of the loaded user-level clawker.yaml / clawker.yml, or ""
 func WithProjectRoot(root string) NewConfigOption                // Bounds project-config walk-up at root (caller resolves it, e.g. project.Registry.ResolveRoot). Empty root → walk-up disabled (config-dir only; correct for CP/host-proxy/bridge daemons).
 func NewBlankConfig() (Config, error)                           // Defaults only, no file discovery (test double base)
 func NewFromString(projectYAML, settingsYAML string) (Config, error) // Raw YAML, NO defaults (precise test control)

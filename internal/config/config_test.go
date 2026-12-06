@@ -803,6 +803,7 @@ func TestNewConfig_configFloor(t *testing.T) {
 		err := RequireConfigFile(cfg)
 		require.ErrorIs(t, err, ErrNoConfigFound)
 		require.Contains(t, err.Error(), e.userPath())
+		require.Empty(t, UserConfigFile(cfg))
 	})
 
 	t.Run("user file alone gives global scope", func(t *testing.T) {
@@ -812,6 +813,7 @@ func TestNewConfig_configFloor(t *testing.T) {
 		require.Equal(t, ScopeGlobal, cfg.Scope())
 		require.Equal(t, ModeSnapshot, cfg.WorkspaceDefaultMode())
 		require.NoError(t, RequireConfigFile(cfg))
+		require.Equal(t, e.userPath(), UserConfigFile(cfg))
 	})
 
 	t.Run("project file gives project scope", func(t *testing.T) {
@@ -822,6 +824,7 @@ func TestNewConfig_configFloor(t *testing.T) {
 		require.Equal(t, ScopeProject, cfg.Scope())
 		require.Equal(t, ModeBind, cfg.WorkspaceDefaultMode())
 		require.NoError(t, RequireConfigFile(cfg))
+		require.Equal(t, e.userPath(), UserConfigFile(cfg))
 	})
 
 	t.Run("no anchor skips the floor", func(t *testing.T) {

@@ -338,6 +338,19 @@ func RequireConfigFile(cfg Config) error {
 		ErrNoConfigFound, consts.ProjectConfigFile, cfg.ProjectRoot(), userPath)
 }
 
+// UserConfigFile returns the path of the loaded user-level project config
+// file (clawker.yaml or clawker.yml in the config dir), or "" when the loader
+// found none.
+func UserConfigFile(cfg Config) string {
+	dir := filepath.Clean(consts.ConfigDir())
+	for _, l := range cfg.ProjectStore().Layers() {
+		if l.Filename == consts.ProjectConfigFile && filepath.Dir(l.Path) == dir {
+			return l.Path
+		}
+	}
+	return ""
+}
+
 // Scope tells which files supplied a loaded project configuration.
 type Scope string
 

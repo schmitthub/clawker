@@ -4,13 +4,13 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/schmitthub/clawker/internal/cmdutil"
 	"github.com/schmitthub/clawker/internal/config"
-	configmocks "github.com/schmitthub/clawker/internal/config/mocks"
 	"github.com/schmitthub/clawker/internal/consts"
 	"github.com/schmitthub/clawker/internal/iostreams"
 	"github.com/schmitthub/clawker/internal/project"
@@ -43,7 +43,7 @@ func registerOpts(
 	return &RegisterOptions{
 		IOStreams:      ios,
 		Prompter:       func() *prompter.Prompter { return prompter.NewPrompter(ios) },
-		Config:         func() (config.Config, error) { return configmocks.NewBlankConfig(), nil },
+		Config:         func() (config.Config, error) { return config.NewConfig() },
 		ProjectManager: func() (project.ProjectManager, error) { return mgr, nil },
 		Name:           "demo",
 		Yes:            yes,
@@ -68,6 +68,17 @@ func TestProjectRegisterRun_BareDir(t *testing.T) {
 		require.NoError(t, projectRegisterRun(context.Background(), opts))
 		require.Len(t, mgr.RegisterCalls(), 1)
 		require.Contains(t, stderr(), userPath)
+	})
+
+	t.Run("registers with a user-level clawker.yml", func(t *testing.T) {
+		userPath := bareDirEnv(t)
+		ymlPath := strings.TrimSuffix(userPath, ".yaml") + ".yml"
+		require.NoError(t, os.WriteFile(ymlPath, []byte("{}\n"), 0o644))
+		opts, mgr, stderr := registerOpts(t, "", true)
+
+		require.NoError(t, projectRegisterRun(context.Background(), opts))
+		require.Len(t, mgr.RegisterCalls(), 1)
+		require.Contains(t, stderr(), ymlPath)
 	})
 
 	t.Run("declined confirmation aborts", func(t *testing.T) {
