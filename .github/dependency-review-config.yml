@@ -4,14 +4,85 @@
 
 fail-on-severity: moderate
 
-# Same allowlist as the osv-scanner license gate (security.yml).
+# This job checks every dependency file in the repository, which includes the
+# locks of development tools (.mise/locks/). Those tools are not part of a
+# clawker artifact, so their copyleft terms put no condition on clawker. The
+# strict gate for the modules that clawker ships is the osv-scanner license
+# allowlist on go.mod (security.yml, prek.toml). Licenses that limit use
+# (SSPL, BUSL, Elastic, non-commercial) are not in this list.
 allow-licenses:
-  - MIT
+  # Permissive
+  - 0BSD
+  - AFL-3.0
+  - Apache-1.1
   - Apache-2.0
+  - Artistic-2.0
+  - BlueOak-1.0.0
+  - BSD-1-Clause
   - BSD-2-Clause
+  - BSD-2-Clause-Patent
   - BSD-3-Clause
+  - BSD-3-Clause-Clear
+  - BSD-4-Clause
+  - BSL-1.0
+  - bzip2-1.0.6
+  - CC-BY-3.0
+  - CC-BY-4.0
+  - CC0-1.0
+  - CNRI-Python
+  - curl
+  - FTL
+  - HPND
+  - ICU
+  - IJG
   - ISC
+  - Libpng
+  - libpng-2.0
+  - MIT
+  - MIT-0
+  - MIT-CMU
+  - MulanPSL-2.0
+  - NCSA
+  - NTP
+  - OFL-1.1
+  - OpenSSL
+  - PostgreSQL
+  - PSF-2.0
+  - Python-2.0
+  - Python-2.0.1
+  - Ruby
+  - Unicode-3.0
+  - Unicode-DFS-2016
+  - Unlicense
+  - UPL-1.0
+  - Vim
+  - W3C
+  - WTFPL
+  - X11
+  - Zlib
+  - ZPL-2.1
+  # The protobuf license text (BSD-3-Clause with a note about generated code).
+  - LicenseRef-scancode-protobuf
+  # Weak copyleft
+  - CDDL-1.0
+  - CDDL-1.1
+  - EPL-1.0
+  - EPL-2.0
+  - LGPL-2.0-only
+  - LGPL-2.0-or-later
+  - LGPL-2.1-only
+  - LGPL-2.1-or-later
+  - LGPL-3.0-only
+  - LGPL-3.0-or-later
+  - MPL-1.1
   - MPL-2.0
+  # Strong copyleft
+  - AGPL-3.0-only
+  - AGPL-3.0-or-later
+  - GPL-2.0-only
+  - GPL-2.0-or-later
+  - GPL-3.0-only
+  - GPL-3.0-or-later
 
 # Packages with wrong license data, corrected in osv-scanner.toml. Unlike the
 # osv-scanner overrides, these match every version: osv-scanner still checks
@@ -27,18 +98,22 @@ allow-dependencies-licenses:
   - pkg:golang/golang.org/x/net
   - pkg:golang/golang.org/x/sys
 
-# Advisories for mcp 1.29.0 (fixed in 1.30.0). Every semgrep release from
-# 1.137.0 pins a vulnerable mcp (semgrep/semgrep#11992), and the semgrep
-# dependency lock for mise (.mise/locks/semgrep/) records it. semgrep is a
-# development tool: the hooks and CI run only "semgrep scan", not its MCP
-# server, and no clawker artifact contains it. Remove these when semgrep
-# pins mcp 1.30.0 or later.
+# Advisories for packages that semgrep pins. The semgrep dependency lock for
+# mise (.mise/locks/semgrep/) records them. semgrep is a development tool:
+# the hooks and CI run only "semgrep scan", and no clawker artifact contains
+# it.
 allow-ghsas:
+  # mcp 1.29.0 (fixed in 1.30.0). Every semgrep release from 1.137.0 pins a
+  # vulnerable mcp (semgrep/semgrep#11992). "semgrep scan" does not start the
+  # MCP server. Remove these when semgrep pins mcp 1.30.0 or later.
   - GHSA-qx49-fqc8-xw99
   - GHSA-84m7-p3x7-pcfv
   - GHSA-rwrf-2pqf-9j8j
   - GHSA-5h93-6whr-6q8j
   - GHSA-w4fh-qvv9-3v23
+  # wcmatch 8.5.2 (fixed in 11.2). semgrep 1.188.0 requires wcmatch~=8.3.
+  # Remove this when semgrep permits wcmatch 11.2 or later.
+  - GHSA-53pm-wgxf-c6qf
 
 comment-summary-in-pr: on-failure
 show-patched-versions: true

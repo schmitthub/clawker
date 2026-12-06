@@ -6,8 +6,10 @@ run-name: Release ${{ inputs.tag_name }}
 # Access control is the `release` environment, not repository write access:
 #   - Required reviewers on the environment are the only accounts that can
 #     let the job run.
-#   - The release App credentials are environment secrets, so no other
-#     workflow or job can read them.
+#   - The release App credentials are environment secrets. Only a job that
+#     declares `environment: release` and that a required reviewer approves
+#     can read them. This applies to a job in any workflow, not only to this
+#     one.
 #
 # The job creates the tag on main as the release GitHub App. The App is a
 # bypass actor on the `releases` tag ruleset. The tag push starts
