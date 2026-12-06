@@ -107,4 +107,19 @@ func TestWorktreeGitAccess_E2E(t *testing.T) {
 	hostConfig, err := os.ReadFile(filepath.Join(setup.ProjectDir, ".git", "config"))
 	require.NoError(t, err)
 	assert.Contains(t, string(hostConfig), "e2eprobe")
+
+	// A command from inside the worktree on the host passes the project
+	// gate and sees the project of the worktree.
+	reg, err := project.NewRegistry()
+	require.NoError(t, err)
+	entries, err := reg.Projects()
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	wtPath := entries[0].Worktrees["e2e/probe"].Path
+	require.DirExists(t, wtPath)
+	setup.Chdir(t, wtPath)
+	listRes := h.Run("container", "list")
+	require.NoError(t, listRes.Err, "container list in the worktree failed\nstdout: %s\nstderr: %s",
+		listRes.Stdout, listRes.Stderr)
+	assert.Contains(t, listRes.Stdout, "wtprobe")
 }

@@ -1,6 +1,7 @@
 package project_test
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/schmitthub/clawker/internal/config"
+	"github.com/schmitthub/clawker/internal/logger"
 	"github.com/schmitthub/clawker/internal/project"
 	"github.com/schmitthub/clawker/internal/testenv"
 )
@@ -38,6 +40,12 @@ func seedRegistry(t *testing.T, roots ...string) project.Registry {
 	reg, err := project.NewRegistryFromString(registryYAML(roots...))
 	require.NoError(t, err)
 	return reg
+}
+
+// worktreeRegistryYAML renders a registry with one project (p0) at root that
+// records one worktree, branch feat, at wt.
+func worktreeRegistryYAML(root, wt string) string {
+	return registryYAML(root) + fmt.Sprintf("    worktrees:\n      feat:\n        path: %q\n", wt)
 }
 
 // writeRegistry writes a project registry containing the given roots to the
@@ -104,6 +112,19 @@ func TestRegistry_ResolveRoot(t *testing.T) {
 				reg := seedRegistry(t, root)
 				return reg, root, root
 			},
+		},
+		{
+			name: "cwd inside a recorded worktree resolves to the worktree directory",
+			setup: func(t *testing.T, env *testenv.Env) (project.Registry, string, string) {
+				t.Helper()
+				root := mkdirAll(t, env, "proj")
+				wt := mkdirAll(t, env, "worktrees", "proj-feat")
+				cwd := mkdirAll(t, env, "worktrees", "proj-feat", "pkg")
+				reg, err := project.NewRegistryFromString(worktreeRegistryYAML(root, wt))
+				require.NoError(t, err)
+				return reg, cwd, wt
+			},
+			wantErr: nil,
 		},
 		{
 			name: "cwd outside all registered roots",
@@ -273,4 +294,24 @@ func TestRegistry_CurrentRoot_ConfigWalkUpSeam(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, cfg)
 	})
+}
+
+// The path of a recorded worktree resolves to the project that owns it, so a
+// command in the worktree gets the name and the root of that project.
+func TestProjectManager_ResolvePathWorktree(t *testing.T) {
+	env := testenv.New(t)
+	root := mkdirAll(t, env, "proj")
+	wt := mkdirAll(t, env, "worktrees", "proj-feat")
+	reg, err := project.NewRegistryFromString(worktreeRegistryYAML(root, wt))
+	require.NoError(t, err)
+
+	mgr, err := project.NewProjectManager(logger.Nop(), nil, "", reg)
+	require.NoError(t, err)
+	got, err := mgr.ResolvePath(context.Background(), wt)
+	require.NoError(t, err)
+	assert.Equal(t, "p0", got.Name())
+	assert.Equal(t, root, got.RepoPath())
+
+	_, err = mgr.ResolvePath(context.Background(), mkdirAll(t, env, "elsewhere"))
+	require.ErrorIs(t, err, project.ErrProjectNotFound)
 }

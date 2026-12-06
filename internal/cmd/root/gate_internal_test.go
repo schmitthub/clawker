@@ -113,6 +113,29 @@ func TestProjectGate(t *testing.T) {
 	}
 }
 
+// A command in a worktree that clawker made passes the gate: the worktree is
+// part of its registered project.
+func TestProjectGate_Worktree(t *testing.T) {
+	root := t.TempDir()
+	wt := t.TempDir()
+	t.Chdir(wt)
+	configDir := t.TempDir()
+	t.Setenv(consts.EnvConfigDir, configDir)
+	require.NoError(t, os.WriteFile(filepath.Join(configDir, consts.ProjectConfigFile), []byte("{}\n"), 0o644))
+	cfg, err := config.NewConfig(config.WithProjectRoot(wt))
+	require.NoError(t, err)
+
+	seed := fmt.Sprintf(
+		"projects:\n  - name: demo\n    root: %s\n    worktrees:\n      feat:\n        path: %s\n",
+		root, wt,
+	)
+	cmd, err := NewCmdRoot(gateFactory(t, seed, cfg), "", "")
+	require.NoError(t, err)
+	target, _, err := cmd.Find([]string{"container", "list"})
+	require.NoError(t, err)
+	require.NoError(t, cmd.PersistentPreRunE(target, nil))
+}
+
 func TestUserAliasRunsAnywhere(t *testing.T) {
 	cmd := newUserAliasCmd("lg", "logs $1")
 	require.True(t, cmdutil.RunsAnywhere(cmd))

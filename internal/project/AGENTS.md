@@ -63,6 +63,7 @@ type ProjectManager interface {
 ```
 
 - `List` sorts by root then name. Every registry read decodes a fresh value out of the merged tree, so the returned entries (and their `Worktrees` maps) never alias live store state; mutations reach the store only through the registry's own write path.
+- A recorded worktree (`ProjectEntry.Worktrees`) is part of its project. `ResolveRoot` returns the worktree directory for a cwd inside it, so the project gate passes and config walk-up reads the checkout of that branch. `ResolvePath` maps the worktree directory to the project that owns it, so `CurrentProject` gives the project name and main root.
 - `ResolvePath` normalizes both sides with the shared `resolveRootPath` helper (`Abs` + `EvalSymlinks`, cleaned-path fallback for nonexistent paths), so symlinked and real paths match interchangeably.
 - `CurrentProject` tries the injected registry's `CurrentRoot()`, then falls back to `os.Getwd()` only on the benign `ErrNotInProject`; real registry/storage failures propagate wrapped.
 - `ListProjects` returns enriched `ProjectState` views with runtime health checks (directory status, worktree state). Worktree enrichment failures do not change `Status` (the root is present and registered) — they land on `StatusErr`, so a degraded worktree list is reportable rather than silently empty.
@@ -140,7 +141,7 @@ Validation failures on registry writes are package-private static errors prefixe
 Registry-backed project-root resolution as the two exported methods on the injected `Registry` interface. The schema-agnostic `storage` leaf holds no project-domain knowledge; the resolver is injected into walk-up from here.
 
 ```go
-ResolveRoot(cwd string) (string, error)  // deepest registered root that is an ancestor of cwd
+ResolveRoot(cwd string) (string, error)  // deepest registered root, or recorded worktree directory, that is an ancestor of cwd
 CurrentRoot() (string, error)            // os.Getwd() → ResolveRoot
 ```
 

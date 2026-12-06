@@ -281,6 +281,17 @@ func (s *projectManager) ResolvePath(_ context.Context, cwd string) (Project, er
 	}
 	index := indexOfRoot(entries, cwd)
 	if index < 0 {
+		// The path of a recorded worktree resolves to the project that owns it.
+		resolved := resolveRootPath(cwd)
+		for i, entry := range entries {
+			for _, wt := range entry.Worktrees {
+				if wt.Path != "" && resolveRootPath(wt.Path) == resolved {
+					index = i
+				}
+			}
+		}
+	}
+	if index < 0 {
 		return nil, ErrProjectNotFound
 	}
 	return &projectHandle{manager: s, record: projectRecordFromEntry(entries[index])}, nil

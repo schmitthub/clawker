@@ -83,6 +83,17 @@ func (r *registryImpl) ResolveRoot(cwd string) (string, error) {
 		return "", err
 	}
 
+	// A recorded worktree is part of its project, but its directory is not
+	// below the project root. For a cwd inside it, the worktree directory is
+	// the root.
+	for _, p := range entries {
+		for _, wt := range p.Worktrees {
+			var asRoot ProjectEntry
+			asRoot.Root = wt.Path
+			entries = append(entries, asRoot)
+		}
+	}
+
 	bestMatch, bestRel, found := deepestAncestorRoot(entries, resolveRootPath(cwd))
 	if !found {
 		return "", ErrNotInProject
