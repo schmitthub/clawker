@@ -34,11 +34,17 @@ the buttons. Give shell commands only when the user asks for them.
 2. Do the checks. Stop and report if one fails.
    - The tag does not exist.
    - The newest commit on `main` is the commit to release, and its CI run and
-     CodeQL run are green.
+     CodeQL run are green. Record its SHA.
    - `CHANGELOG.md` has a section for the version when the release changes the
      user surface. The changelog is curated; ask the user if you are not sure.
      A release candidate does not need a section.
-3. Start the run: `make release VERSION=<tag>`. If the command is refused,
+3. Start the run: `make release VERSION=<tag>`. Then get the run:
+   `gh run list --workflow release.yml --event workflow_dispatch --limit 1 --json url,displayTitle,headSha`.
+   The title must be `Release <tag>`; the `url` is the link for the user.
+   `headSha` must be the SHA from step 2. If it is not, `main` moved before
+   the run started: tell the user to not approve and to cancel the run, then
+   start again from step 2.
+   If the start command is refused,
    give the user the browser steps:
    <https://github.com/schmitthub/clawker/actions/workflows/release.yml>,
    "Run workflow", branch `main`, tag name, "Run workflow".
@@ -58,6 +64,12 @@ the buttons. Give shell commands only when the user asks for them.
    - Release page `https://github.com/schmitthub/clawker/releases/tag/<tag>`:
      not a draft; archives for darwin and linux, amd64 and arm64; SBOM files;
      `checksums.txt` and `checksums.txt.sigstore.json`.
+   - Provenance: download one archive and run
+     `gh attestation verify <archive> --owner schmitthub --signer-workflow schmitthub/clawker/.github/workflows/release-build.yml`.
+     If cosign is installed, also do the checksum signature check in
+     [the threat model](../../../docs/threat-model.mdx), "Verifying a release".
+     A failure is a release defect: report it, and do not report the release
+     as verified.
    - A tag with a prerelease part (`-rc.1`) gives a prerelease, which is not
      "Latest".
 
