@@ -97,6 +97,21 @@ build:
           echo "$SHA  ${YQ_FILE}" | sha256sum -c - && \
           install -m 755 "${YQ_FILE}" /usr/local/bin/yq && \
           rm -f "${YQ_FILE}"
+      # mise installs actionlint and shellcheck at the versions in mise.toml,
+      # checked against mise.lock, when the actionlint hook first runs.
+      # Keep the version in lockstep with the mise version in lint.yml.
+      - |-
+        MISE_VERSION=v2026.12.3 && \
+          ARCH=$(dpkg --print-architecture) && \
+          case "$ARCH" in \
+            amd64) MISE_FILE="mise-${MISE_VERSION}-linux-x64" SHA="81d651c94870c76e34958b41ddf9b8ff5fa7aec0bd0a496b2c141c1d1cb75640" ;; \
+            arm64) MISE_FILE="mise-${MISE_VERSION}-linux-arm64" SHA="6bb0706a6a4b227ea8e8994b160e7ee9659ebc5c2d1105c5eb28f9300fa5cdec" ;; \
+            *) echo "Unsupported architecture for mise: $ARCH" >&2; exit 1 ;; \
+          esac && \
+          curl -fsSLO "https://github.com/jdx/mise/releases/download/${MISE_VERSION}/${MISE_FILE}" && \
+          echo "$SHA  ${MISE_FILE}" | sha256sum -c - && \
+          install -m 755 "${MISE_FILE}" /usr/local/bin/mise && \
+          rm -f "${MISE_FILE}"
     user_run:
       - curl -LsSf https://astral.sh/uv/install.sh | sh
       - uv tool install prek
@@ -104,8 +119,6 @@ build:
       - go install gotest.tools/gotestsum@latest
       - go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
       - go install github.com/matryer/moq@latest
-      # Keep in lockstep with the actionlint version in lint.yml and prek.toml.
-      - go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
       # Proto tools: run `make proto-tools` for the pinned buf, protoc-gen-go, and protoc-gen-go-grpc.
       # Situational: local release dry run. Enable when needed.
       # go install github.com/goreleaser/goreleaser/v2@latest
@@ -295,6 +308,8 @@ security:
             path: ~/golangci/golangci-lint(\.git)?(/.*)?
           - action: allow
             path: /koalaman/shellcheck/
+          - action: allow
+            path: /rhysd/actionlint/
           - action: allow
             path: /artempyanykh/marksman/
           - action: allow

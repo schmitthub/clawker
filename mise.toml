@@ -1,0 +1,11 @@
+# Exact versions of the linters that the hooks in prek.toml and the CI
+# actionlint job use. mise.lock holds the download URL and checksum of each
+# tool for each platform. After a version change: mise lock
+[tools]
+actionlint = "1.7.12"
+shellcheck = "0.12.0"
+
+[settings]
+lockfile = true
+# Install only what mise.lock records, with its checksum.
+locked = true

@@ -98,10 +98,10 @@ priority = "scan"
 [[repos.hooks]]
 id = "actionlint"
 name = "actionlint"
-# Expected versions: actionlint 1.7.12 and shellcheck 0.12.0 (must match the
-# install steps in lint.yml). Lints every workflow, as CI does: a new linter
-# version can report a file that the commit did not change.
-entry = "actionlint"
+# mise.toml sets the actionlint and shellcheck versions; the CI job in
+# lint.yml uses the same files. Lints every workflow, as CI does: a new
+# linter version can report a file that the commit did not change.
+entry = "mise exec -- actionlint"
 language = "system"
 pass_filenames = false
 files = '^\.github/workflows/.*\.ya?ml$'

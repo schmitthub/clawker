@@ -54,37 +54,22 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Keep the version in lockstep with the actionlint rev in prek.toml.
-      - name: Install actionlint
-        run: |
-          set -euo pipefail
-          ACTIONLINT_VERSION=1.7.12
-          ACTIONLINT_FILE="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
-          ACTIONLINT_SHA=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
-          curl -sSfL "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${ACTIONLINT_FILE}" -o "${ACTIONLINT_FILE}"
-          echo "${ACTIONLINT_SHA}  ${ACTIONLINT_FILE}" | sha256sum --check
-          tar -xzf "${ACTIONLINT_FILE}" actionlint
-          sudo install -m 755 actionlint /usr/local/bin/actionlint
-          rm -f "${ACTIONLINT_FILE}" actionlint
-          actionlint -version
-
-      # actionlint runs shellcheck on each run block. The runner image has an
-      # older shellcheck with different findings, so install an exact version.
-      - name: Install shellcheck
-        run: |
-          set -euo pipefail
-          SHELLCHECK_VERSION=0.12.0
-          SHELLCHECK_FILE="shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
-          SHELLCHECK_SHA=28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
-          curl -sSfL "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/${SHELLCHECK_FILE}" -o "${SHELLCHECK_FILE}"
-          echo "${SHELLCHECK_SHA}  ${SHELLCHECK_FILE}" | sha256sum --check
-          tar -xJf "${SHELLCHECK_FILE}" "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
-          sudo install -m 755 "shellcheck-v${SHELLCHECK_VERSION}/shellcheck" /usr/local/bin/shellcheck
-          rm -rf "${SHELLCHECK_FILE}" "shellcheck-v${SHELLCHECK_VERSION}"
-          shellcheck --version
+      # mise.toml sets the actionlint and shellcheck versions; mise.lock holds
+      # their checksums. The prek hook uses the same files. The action runs
+      # "mise install --locked" because mise.lock is present. No tool cache:
+      # mise does not check a restored cache against mise.lock.
+      - name: Install actionlint and shellcheck
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.12.3
+          sha256: 81d651c94870c76e34958b41ddf9b8ff5fa7aec0bd0a496b2c141c1d1cb75640
+          cache: false
 
       - name: actionlint
-        run: actionlint
+        run: |
+          shellcheck --version
+          actionlint -version
+          actionlint
 
   agent-compat:
     name: Agent compatibility
