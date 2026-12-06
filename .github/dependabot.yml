@@ -33,3 +33,23 @@ updates:
       day: monday
     commit-message:
       prefix: "chore(deps):"
+
+  # The semgrep dependency lock for mise (.mise/locks/semgrep/). semgrep is a
+  # development tool; no clawker artifact contains it. `mise lock` owns this
+  # lock, so Dependabot must not change it.
+  #   - open-pull-requests-limit 0: no version updates.
+  #   - ignore: no security updates for the packages that semgrep pins to a
+  #     version with an advisory. Dependabot cannot resolve an update for them
+  #     (dependency_file_not_resolvable). The advisories and their removal
+  #     conditions are in .github/dependency-review-config.yml (allow-ghsas);
+  #     remove an entry here when its advisory is removed there.
+  - package-ecosystem: uv
+    directories:
+      - /.mise/locks/semgrep/*
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 0
+    ignore:
+      - dependency-name: mcp
+      - dependency-name: wcmatch
