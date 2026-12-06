@@ -3,6 +3,7 @@ package docker
 import (
 	"fmt"
 	"math/rand" // nosemgrep: go.lang.security.audit.crypto.math_random.math-random-used -- non-security random for Docker-style name generation
+	"os"
 	"regexp"
 	"strings"
 
@@ -293,6 +294,9 @@ func BaseImageTag(project string) string {
 
 func imageRef(project, tag string) string {
 	if project == "" {
+		if name := os.Getenv(consts.EnvGlobalImageName); name != "" {
+			return name + ":" + tag
+		}
 		return NamePrefix + ":" + tag
 	}
 	return fmt.Sprintf("%s-%s:%s", NamePrefix, project, tag)
