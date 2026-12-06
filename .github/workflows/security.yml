@@ -28,12 +28,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      # semgrep is a Python package; mise installs it into the Python that
-      # mise.toml sets.
+      # semgrep is a Python package; mise installs it with uv into the Python
+      # that mise.toml sets.
       - name: Install semgrep
         uses: ./.github/actions/setup-mise-tools
         with:
-          tools: python semgrep
+          tools: uv python semgrep
 
       # PRs: incremental scan (only new findings since base branch)
       # Push to main: full scan (no baseline)

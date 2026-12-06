@@ -15,6 +15,8 @@ prek = "0.6.0"
 python = "3.14.10"
 semgrep = "1.182.1"
 shellcheck = "0.12.0"
+# mise installs semgrep with uv.
+uv = "0.13.5"
 
 [settings]
 lockfile = true
