@@ -836,6 +836,16 @@ func TestNewConfig_configFloor(t *testing.T) {
 		require.Equal(t, ScopeGlobal, cfg.Scope())
 	})
 
+	t.Run("project root at the filesystem root gives project scope", func(t *testing.T) {
+		e := newProjectEnv(t)
+		e.writeProject(t, "workspace:\n  default_mode: bind\n")
+		// The root "/" already ends with the separator: the prefix must not
+		// become "//", which matches no layer path.
+		cfg, err := NewConfig(WithProjectRoot(string(filepath.Separator)))
+		require.NoError(t, err)
+		require.Equal(t, ScopeProject, cfg.Scope())
+	})
+
 	t.Run("no anchor skips the floor", func(t *testing.T) {
 		newProjectEnv(t)
 		cfg, err := NewConfig()
