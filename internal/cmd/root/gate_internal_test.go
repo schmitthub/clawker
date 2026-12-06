@@ -82,6 +82,8 @@ func TestProjectGate(t *testing.T) {
 		{name: "init outside project", seed: "", args: []string{"init"}, wantErr: false},
 		{name: "project register outside project", seed: "", args: []string{"project", "register"}, wantErr: false},
 		{name: "settings outside project", seed: "", args: []string{"settings", "get"}, wantErr: false},
+		{name: "host proxy outside project", seed: "", args: []string{"host-proxy", "status"}, wantErr: false},
+		{name: "bridge outside project", seed: "", args: []string{"bridge", "serve"}, wantErr: false},
 		{name: "help outside project", seed: "", args: []string{"help"}, wantErr: false},
 		{name: "completion script outside project", seed: "", args: []string{"completion", "bash"}, wantErr: false},
 		{

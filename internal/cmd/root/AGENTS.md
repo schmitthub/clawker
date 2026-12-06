@@ -22,13 +22,13 @@ func NewCmdRoot(f *cmdutil.Factory, version, buildDate string) (*cobra.Command, 
 
 ## PersistentPreRunE
 
-The project gate: a command runs only inside a registered project that has a project or user-level config file (`cmdutil.RequireProject(f.ProjectRegistry, f.Config)`) unless it or an ancestor carries `cmdutil.AnnotationRunsAnywhere`. `markRunsAnywhere` marks the top-level commands in the `runsAnywhere` list after registration: `init`, `project`, `settings`, `controlplane`, `firewall`, `monitor`, `bundle`, `alias`, `plugin`, `auth`, `licenses`, `hostproxy`, `bridge`, `version`. User alias commands carry the mark too; the expanded command decides. `gate_internal_test.go` covers both sides. Cobra error/usage output is silenced globally via `SilenceErrors`/`SilenceUsage`; error rendering is handled in `Main`.
+The project gate: a command runs only inside a registered project that has a project or user-level config file (`cmdutil.RequireProject(f.ProjectRegistry, f.Config)`) unless it or an ancestor carries `cmdutil.AnnotationRunsAnywhere`. `markRunsAnywhere` marks the top-level commands in the `runsAnywhere` list after registration: `init`, `project`, `settings`, `controlplane`, `firewall`, `monitor`, `bundle`, `alias`, `plugin`, `auth`, `licenses`, `host-proxy`, `bridge`, `version`. User alias commands carry the mark too; the expanded command decides. `gate_internal_test.go` covers both sides. Cobra error/usage output is silenced globally via `SilenceErrors`/`SilenceUsage`; error rendering is handled in `Main`.
 
 ## Registered Commands
 
 - **Top-level:** `init` (alias for `project init`), `project`, `settings`, `plugin` (alias `skill`), `monitor`, `licenses`, `version`
 - **Management:** `alias`, `auth`, `bundle`, `container`, `controlplane`, `firewall`, `harness`, `image`, `prompt`, `stack`, `volume`, `network`, `worktree`
-- **Hidden internal:** `hostproxy`, `bridge`
+- **Hidden internal:** `host-proxy`, `bridge`
 - **User aliases:** registered last from `cfg.Aliases()` (merged across all project config layers; see below)
 
 ## Testing

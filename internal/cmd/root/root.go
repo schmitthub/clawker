@@ -118,7 +118,7 @@ Workspace modes:
 func markRunsAnywhere(root *cobra.Command) {
 	runsAnywhere := []string{
 		"init", "project", "settings", "controlplane", "firewall", "monitor",
-		"bundle", "alias", "plugin", "auth", "licenses", "hostproxy", "bridge",
+		"bundle", "alias", "plugin", "auth", "licenses", "host-proxy", "bridge",
 		"version",
 	}
 	for _, c := range root.Commands() {
