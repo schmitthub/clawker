@@ -3,6 +3,7 @@ package e2e
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -42,7 +43,14 @@ func TestUserLevelConfig_E2E(t *testing.T) {
 
 	userPath, err := consts.UserProjectConfigFilePath()
 	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(userPath, []byte("{}\n"), 0o644))
+	// The user-level file names a copy source. The project directory holds
+	// that file and a loose harness: a global image must take neither.
+	userYAML := "build:\n  instructions:\n    copy:\n      - src: project-file.txt\n        dest: /tmp/project-file.txt\n"
+	require.NoError(t, os.WriteFile(userPath, []byte(userYAML), 0o644))
+	require.NoError(t, os.WriteFile("project-file.txt", []byte("x\n"), 0o644))
+	looseHarness := filepath.Join(consts.DotClawkerDir, "harnesses", "projonly")
+	require.NoError(t, os.MkdirAll(looseHarness, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(looseHarness, "harness.yaml"), []byte("{}\n"), 0o644))
 
 	res = h.Run("project", "register", "--yes")
 	require.NoError(t, res.Err, "register failed\nstdout: %s\nstderr: %s", res.Stdout, res.Stderr)
@@ -50,6 +58,13 @@ func TestUserLevelConfig_E2E(t *testing.T) {
 
 	res = h.Run("build", "--progress=none")
 	require.NoError(t, res.Err, "build failed\nstdout: %s\nstderr: %s", res.Stdout, res.Stderr)
+	require.Contains(t, res.Stderr, "skipped build.instructions.copy (project-file.txt)",
+		"a global image build must not copy from the project directory")
+
+	// The project loose harness is not visible to a global-scope project.
+	loose := h.Run("build", "-t", "projonly", "--progress=none")
+	require.Error(t, loose.Err, "a project loose harness must not resolve in global scope")
+	require.Contains(t, loose.Err.Error()+loose.Stderr, "does not name a known harness")
 
 	ctx := context.Background()
 	cfg, err := config.NewConfig()
