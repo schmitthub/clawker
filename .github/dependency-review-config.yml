@@ -27,6 +27,19 @@ allow-dependencies-licenses:
   - pkg:golang/golang.org/x/net
   - pkg:golang/golang.org/x/sys
 
+# Advisories for mcp 1.29.0 (fixed in 1.30.0). Every semgrep release from
+# 1.137.0 pins a vulnerable mcp (semgrep/semgrep#11992), and the semgrep
+# dependency lock for mise (.mise/locks/semgrep/) records it. semgrep is a
+# development tool: the hooks and CI run only "semgrep scan", not its MCP
+# server, and no clawker artifact contains it. Remove these when semgrep
+# pins mcp 1.30.0 or later.
+allow-ghsas:
+  - GHSA-qx49-fqc8-xw99
+  - GHSA-84m7-p3x7-pcfv
+  - GHSA-rwrf-2pqf-9j8j
+  - GHSA-5h93-6whr-6q8j
+  - GHSA-w4fh-qvv9-3v23
+
 comment-summary-in-pr: on-failure
 show-patched-versions: true
 show-openssf-scorecard: true
