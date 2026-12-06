@@ -90,7 +90,7 @@ the buttons. Give shell commands only when the user asks for them.
 | `Create release App token` | App variable or private key missing or wrong in the `release` environment | Report to the user. The user repairs the environment. |
 | `Create tag` | Tag exists, or the App is not a bypass actor on the `releases` ruleset | Report to the user. Do not use a different credential. |
 | `Release Publish` / `Validate` | Tag commit is not on `main` | Report to the user. |
-| `Release Publish` / `Build` | Build, signing, or upload failure | Read the job log and find the release state for the tag: none, draft, or published. Source defect: correct it on `main` through a pull request, then release the next tag. Other failure with no published release: the user deletes a draft that the failed run left, then uses "Re-run failed jobs". Published release: it is immutable and a re-run cannot change it; report the failed step to the user, and release the next tag if the release is not complete. |
+| `Release Publish` / `Build` | Build, signing, or upload failure | Read the job log and find the release state for the tag: none, draft, or published. Source defect: correct it on `main` through a pull request, then release the next tag. Other failure, no release: the user uses "Re-run failed jobs". Other failure, draft release: the user deletes the draft, then uses "Re-run failed jobs". Published release: it is immutable and a re-run cannot change it; report the failed step to the user, and release the next tag if the release is not complete. |
 
 A release tag is permanent. Do not ask to move or delete one; a release with a
 defect gets a new tag with the next counter.
