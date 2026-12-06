@@ -467,12 +467,48 @@ func resolveInitEnv(ctx context.Context, opts *ProjectInitOptions) (*initEnv, er
 	// is inside a registered project. If yes and we're not at the root,
 	// this is a subdir init. We do not question its wisdom with path tricks.
 	if proj, projErr := pm.CurrentProject(ctx); projErr == nil && proj.RepoPath() != wd {
+		// A config file in a worktree is not read: commands in a worktree use
+		// the project files of the main root.
+		if branch := worktreeBranchOf(proj, wd, log); branch != "" {
+			return nil, fmt.Errorf(
+				"this directory is in worktree %q of project %q: the project config is at %s; "+
+					"run 'clawker project edit' to change it",
+				branch, proj.Name(), proj.RepoPath(),
+			)
+		}
 		env.inSubdir = true
 		env.parentProjectName = proj.Name()
 		log.Debug().Str("parent", proj.Name()).Msg("detected project subdirectory")
 	}
 
 	return env, nil
+}
+
+// worktreeBranchOf returns the branch of the recorded worktree of proj that
+// contains dir, or "" when dir is not in a worktree.
+func worktreeBranchOf(proj project.Project, dir string, log *logger.Logger) string {
+	record, err := proj.Record()
+	if err != nil {
+		log.Debug().Err(err).Msg("project record not available for the worktree check")
+		return ""
+	}
+	resolve := func(p string) string {
+		if resolved, evalErr := filepath.EvalSymlinks(p); evalErr == nil {
+			return resolved
+		}
+		return filepath.Clean(p)
+	}
+	dir = resolve(dir)
+	for branch, wt := range record.Worktrees {
+		if wt.Path == "" {
+			continue
+		}
+		rel, relErr := filepath.Rel(resolve(wt.Path), dir)
+		if relErr == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return branch
+		}
+	}
+	return ""
 }
 
 // runInteractive runs the preset-based interactive flow.

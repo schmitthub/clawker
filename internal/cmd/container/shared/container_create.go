@@ -2165,22 +2165,15 @@ func prepareWorkspace(ctx context.Context, opts *CreateContainerOptions, agentNa
 	}
 
 	// A command in a recorded worktree, without --worktree, uses that
-	// worktree as the workspace. It gets the same mounts as a --worktree
-	// container: in bind mode the main .git directory is mounted, so Git
-	// works. In snapshot mode the worktree is copied without that mount,
-	// because a bind of the host repository defeats the snapshot isolation.
+	// worktree as the workspace. It is a worktree container, the same as with
+	// --worktree: the main .git directory is mounted so Git works, and
+	// SetupMounts rejects snapshot mode (workspace.ErrWorktreeSnapshot).
 	mainRoot, err := worktreeMainRoot(opts.ProjectRegistry, projectRoot)
 	if err != nil {
 		return nil, err
 	}
-	if projectRootDir == "" && mainRoot != "" {
-		mode, modeErr := workspace.ResolveMode(containerOpts.Mode, opts.Config.WorkspaceDefaultMode())
-		if modeErr != nil {
-			return nil, fmt.Errorf("invalid workspace mode: %w", modeErr)
-		}
-		if mode == config.ModeBind {
-			projectRootDir = mainRoot
-		}
+	if projectRootDir == "" {
+		projectRootDir = mainRoot
 	}
 
 	// The ignore file is at the main project root, also for a worktree; an

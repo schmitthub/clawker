@@ -163,7 +163,7 @@ This differs from `clawker worktree add`, which is a strict creation command —
 
 ### Path mirroring
 
-You can also run Clawker commands from inside a worktree directory on the host. The worktree is part of its project: commands use the project name and the `clawker.yaml` of the main repository root, also when that file is not committed. `clawker run` from inside a worktree uses the worktree as the workspace and, in bind mode, mounts the main `.git` directory the same as `--worktree` does.
+You can also run Clawker commands from inside a worktree directory on the host. The worktree is part of its project: commands use the project name and the `clawker.yaml` of the main repository root, also when that file is not committed. `clawker run` from inside a worktree uses the worktree as the workspace and mounts the main `.git` directory, the same as `--worktree` does; snapshot mode is rejected there too. `clawker init` is rejected inside a worktree: the project config is at the main repository root.
 
 When `--worktree` is used, the worktree directory is mounted into the container at its **host absolute path** — not at a generic `/workspace`. This is essential for session persistence with the claude harness: Claude Code discovers sessions by matching the container's current working directory against git worktree paths. If the container used a synthetic path, session resume would fail because the paths wouldn't match.
 
