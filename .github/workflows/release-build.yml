@@ -1,7 +1,7 @@
 name: Release Build
 
 # Reusable workflow that owns the build + attest steps. Tag validation lives in
-# the caller (.github/workflows/release.yml); this file is invoked once per
+# the caller (.github/workflows/release-publish.yml); this file is invoked once per
 # release after the caller's checks pass.
 #
 # SLSA Build Level 3 isolation: the Sigstore signing identity baked into the
@@ -12,7 +12,7 @@ name: Release Build
 #   gh attestation verify <artifact> --owner schmitthub \
 #     --signer-workflow schmitthub/clawker/.github/workflows/release-build.yml
 #
-# Permissions are declared on the calling job in release.yml (reusable
+# Permissions are declared on the calling job in release-publish.yml (reusable
 # workflows inherit job permissions, not workflow-level permissions).
 
 on:

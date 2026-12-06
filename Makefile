@@ -94,14 +94,14 @@ help:
 	@echo "  restart             Full rebuild + nuke firewall stack containers/images for clean restart"
 	@echo ""
 	@echo "Release targets:"
-	@echo "  release             Tag and push a release (VERSION=v2026.7.0 MESSAGE=\"...\" required)"
+	@echo "  release             Start the Release workflow (VERSION=v2026.7.0 required)"
 	@echo "  release-embeds      Cross-compile linux/amd64+arm64 embed sets (go build; bpf2go"
 	@echo "                      native on Linux, Docker on macOS), staged under embeds/."
 	@echo ""
 	@echo "Examples:"
 	@echo "  make clawker"
 	@echo "  make test"
-	@echo "  make release VERSION=v2026.7.0 MESSAGE=\"my release\""
+	@echo "  make release VERSION=v2026.7.0"
 
 # ============================================================================
 # Clawker Build Targets
@@ -809,7 +809,7 @@ pre-commit-install:
 
 # Run all prek hooks against all files
 pre-commit:
-	@prek run --all-files
+	@mise exec -- prek run --all-files
 
 # Print current storage golden values for manual review.
 # Interactive confirmation prevents accidental execution in CI.
@@ -877,15 +877,12 @@ restart: clawker-clean clawker
 # Release Targets
 # ============================================================================
 
-# Create and push an annotated tag to trigger the release workflow.
-# Usage: make release VERSION=v2026.7.0 MESSAGE="description of release"
+# Start the Release workflow, which creates the tag on main as the release bot.
+# A required reviewer of the `release` environment must approve the run.
+# Usage: make release VERSION=v2026.7.0
 release:
-	@if [ -z "$(VERSION)" ]; then echo "Usage: make release VERSION=v2026.7.0 MESSAGE=\"...\""; exit 1; fi
-	@if [ -z "$(MESSAGE)" ]; then echo "MESSAGE is required"; exit 1; fi
+	@if [ -z "$(VERSION)" ]; then echo "Usage: make release VERSION=v2026.7.0"; exit 1; fi
 	@if ! echo "$(VERSION)" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9._-]+)?$$'; then echo "Invalid semver: $(VERSION)"; exit 1; fi
-	@if [ -n "$$(git status --porcelain)" ]; then echo "Working tree dirty — commit or stash first"; exit 1; fi
-	@if [ "$$(git branch --show-current)" != "main" ]; then echo "Not on main branch"; exit 1; fi
-	git tag -a $(VERSION) -m "$(MESSAGE)"
-	git push origin $(VERSION)
+	gh workflow run release.yml --ref main -f tag_name=$(VERSION)
 	@echo ""
-	@echo "Tagged and pushed $(VERSION) — watch: gh run watch"
+	@echo "Started the Release workflow for $(VERSION) — approve and watch: gh run watch"
