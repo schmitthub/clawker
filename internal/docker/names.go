@@ -258,7 +258,7 @@ func HarnessVolumeName(project, agent, harness, volume string) (string, error) {
 // project shares the global clawker:<tag> images instead of building a
 // duplicate per project.
 func ImageProject(cfg config.Config, project string) string {
-	if config.ScopeOf(cfg) == config.ScopeGlobal {
+	if cfg.Scope() == config.ScopeGlobal {
 		return ""
 	}
 	return project

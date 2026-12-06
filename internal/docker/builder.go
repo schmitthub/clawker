@@ -117,6 +117,9 @@ func (b *Builder) Build(ctx context.Context, imageTag string, opts BuilderOption
 	gen.BuildKitEnabled = opts.BuildKitEnabled
 	gen.HarnessVersion = opts.HarnessVersion
 	gen.Harness = opts.HarnessName
+	// An empty project name is the global image: no input from the project
+	// directory.
+	gen.NoProjectContext = b.projectName == ""
 
 	// Merge image labels into build options (applied via Docker API, not in Dockerfile)
 	opts.Labels = b.mergeImageLabels(opts.Labels)
@@ -260,11 +263,16 @@ func (b *Builder) buildBase(
 
 		// Absolute Dockerfile path + the project dir as context: BuildKit
 		// mounts them as separate locals, so the rendered Dockerfile never
-		// touches the user's project directory.
+		// touches the user's project directory. A global image has no
+		// project context: its context is the temp dir with the Dockerfile.
+		contextDir := gen.GetBuildContext()
+		if gen.NoProjectContext {
+			contextDir = tempDir
+		}
 		return wrapExec(b.client.BuildImage(
 			ctx,
 			nil,
-			baseOpts.toBuildImageOpts([]string{baseTag}, dockerfilePath, gen.GetBuildContext()),
+			baseOpts.toBuildImageOpts([]string{baseTag}, dockerfilePath, contextDir),
 		))
 	}
 

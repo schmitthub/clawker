@@ -71,6 +71,8 @@ context stages only bundle assets + firewall CA + clawker-owned
 scripts/binaries. `BaseDockerfileName` (`Dockerfile.clawker-base`) is the
 reserved tar entry name so a user's own `Dockerfile` is never clobbered.
 
+**Global image (`NoProjectContext`):** the docker Builder sets `ProjectGenerator.NoProjectContext` when the image project is empty (a global-scope project). The image then takes no file from the project directory: `instructions.copy` entries are not rendered or hashed (one provenance line names the skipped srcs), `GetBuildContext()` returns `""`, and the base build context holds only the rendered Dockerfile. A raw `inject` `COPY` of a host file fails in Docker.
+
 **Freshness (`basehash.go`):** `BaseContentHash` = SHA-256 of the rendered
 base Dockerfile bytes + everything the base build reads from the project
 context: contents **and permission bits** of files — and mode records for

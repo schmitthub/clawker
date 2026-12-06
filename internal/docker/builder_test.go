@@ -2,6 +2,7 @@ package docker
 
 import (
 	"archive/tar"
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -184,6 +185,7 @@ monitoring:
 `
 	cfg := configmocks.NewFromString(projectYAML, settingsYAML)
 	cfg.ProjectRootFunc = func() string { return root }
+	cfg.ScopeFunc = func() config.Scope { return config.ScopeProject }
 	return cfg
 }
 
@@ -581,4 +583,54 @@ build:
 	// User labels that don't conflict should still be present
 	assert.Equal(t, "custom-value", labels["custom-label"],
 		"non-conflicting user labels should be preserved")
+}
+
+// TestBuild_GlobalImageTakesNoProjectFiles pins the global image build (empty
+// project name): the base build context holds only the rendered Dockerfile,
+// so no file from the project directory reaches the daemon. A project build
+// from the same directory does send the file.
+func TestBuild_GlobalImageTakesNoProjectFiles(t *testing.T) {
+	baseContextNames := func(projectName, baseTag string) []string {
+		cfg := testHarnessCfg(t)
+		cli, fakeAPI := newTestClientWithConfig(cfg)
+		setupInspectNotFound(fakeAPI)
+		captureImageBuilds(t, fakeAPI)
+		record := fakeAPI.ImageBuildFn
+		var names []string
+		fakeAPI.ImageBuildFn = func(ctx context.Context, buildContext io.Reader, opts client.ImageBuildOptions) (client.ImageBuildResult, error) {
+			data, err := io.ReadAll(buildContext)
+			require.NoError(t, err)
+			if len(opts.Tags) == 1 && opts.Tags[0] == baseTag {
+				names = tarEntryNames(t, data)
+			}
+			return record(ctx, bytes.NewReader(data), opts)
+		}
+
+		workDir := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(workDir, "project-file.txt"), []byte("x"), 0o644))
+		b := NewBuilder(cli, cfg.BuildConfig(), workDir, projectName)
+		var buildOpts BuilderOptions
+		buildOpts.HarnessName = "other"
+		buildOpts.SuppressOutput = true
+		require.NoError(t, b.Build(context.Background(), HarnessImageTag(projectName, "other"), buildOpts))
+		return names
+	}
+
+	assert.Contains(t, baseContextNames("proj", "clawker-proj:base"), "project-file.txt")
+	assert.Equal(t, []string{bundler.BaseDockerfileName}, baseContextNames("", "clawker:base"))
+}
+
+// tarEntryNames lists the entry names of a tar archive.
+func tarEntryNames(t *testing.T, data []byte) []string {
+	t.Helper()
+	var names []string
+	tr := tar.NewReader(bytes.NewReader(data))
+	for {
+		hdr, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			return names
+		}
+		require.NoError(t, err)
+		names = append(names, hdr.Name)
+	}
 }

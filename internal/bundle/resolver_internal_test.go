@@ -36,6 +36,7 @@ func newResolverFixture(t *testing.T) *resolverFixture {
 
 	f := &resolverFixture{cfg: configmocks.NewBlankConfig(), env: env, projectDir: projectDir, r: nil, decls: nil}
 	f.cfg.ProjectRootFunc = func() string { return f.projectDir }
+	f.cfg.ScopeFunc = func() config.Scope { return config.ScopeProject }
 	f.cfg.BundleDeclarationsFunc = func() []config.BundleDeclaration { return f.decls }
 	f.r = NewResolver(f.cfg)
 	return f
@@ -531,4 +532,36 @@ func TestResolveLocalPath(t *testing.T) {
 		var se *SourceError
 		require.ErrorAs(t, err, &se)
 	})
+}
+
+// A global-scope project (no config file of its own) takes nothing from its
+// directory: the project loose tier is not resolved and not listed. The same
+// component resolves when the project has its own config.
+func TestResolve_GlobalScopeIgnoresProjectLoose(t *testing.T) {
+	f := newResolverFixture(t)
+	f.looseProjectStack(t, "node")
+	f.looseProjectStack(t, "onlyproject")
+
+	c, err := f.r.Resolve(ComponentStack, "node")
+	require.NoError(t, err)
+	require.Equal(t, TierLooseProject, c.Provenance.Tier)
+
+	f.cfg.ScopeFunc = func() config.Scope { return config.ScopeGlobal }
+
+	c, err = f.r.Resolve(ComponentStack, "node")
+	require.NoError(t, err)
+	assert.Equal(t, TierFloor, c.Provenance.Tier, "the floor wins when the project tier is ignored")
+
+	_, err = f.r.Resolve(ComponentStack, "onlyproject")
+	require.Error(t, err, "a project-only component does not resolve in global scope")
+
+	components, _, err := f.r.List(ComponentStack)
+	require.NoError(t, err)
+	for _, comp := range components {
+		assert.NotEqual(t, "onlyproject", comp.Address.String())
+		assert.NotEqual(t, TierLooseProject, comp.Provenance.Tier)
+		for _, s := range comp.Provenance.Shadows {
+			assert.NotEqual(t, TierLooseProject, s.Tier)
+		}
+	}
 }

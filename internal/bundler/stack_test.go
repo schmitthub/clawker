@@ -91,6 +91,7 @@ func looseResolver(t *testing.T) (*bundle.Resolver, string) {
 	require.NoError(t, os.MkdirAll(root, 0o755))
 	cfg := configmocks.NewFromString("", "")
 	cfg.ProjectRootFunc = func() string { return root }
+	cfg.ScopeFunc = func() config.Scope { return config.ScopeProject }
 	return bundle.NewResolver(cfg), root
 }
 
@@ -232,6 +233,7 @@ func tcGenerator(t *testing.T, projectBody, bundleManifest string) *ProjectGener
 	writeLooseHarness(t, root, bundleManifest)
 	cfg := configmocks.NewFromString(projectBody, tcSettingsYAML())
 	cfg.ProjectRootFunc = func() string { return root }
+	cfg.ScopeFunc = func() config.Scope { return config.ScopeProject }
 	gen := NewProjectGenerator(cfg, t.TempDir())
 	gen.Harness = "other"
 	gen.HarnessVersion = testHarnessVersion
@@ -353,6 +355,7 @@ func TestGenerateHarness_LooseStackShadowsFloor(t *testing.T) {
 
 	cfg := configmocks.NewFromString("version: \"1\"\n", tcSettingsYAML())
 	cfg.ProjectRootFunc = func() string { return root }
+	cfg.ScopeFunc = func() config.Scope { return config.ScopeProject }
 	gen := NewProjectGenerator(cfg, t.TempDir())
 	gen.Harness = "other"
 	gen.HarnessVersion = testHarnessVersion

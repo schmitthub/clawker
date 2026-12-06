@@ -65,6 +65,12 @@ type Config interface {
 	// path entries) resolve against.
 	ProjectRoot() string
 
+	// Scope reports which files supply the project configuration:
+	// ScopeProject when a config file under ProjectRoot is loaded, else
+	// ScopeGlobal. A global-scope project takes nothing from its directory
+	// for images or component resolution.
+	Scope() Scope
+
 	// --- project (clawker.yaml) accessors ---
 
 	// ProjectName returns the `name` override for the directory-derived
@@ -343,15 +349,14 @@ const (
 	ScopeGlobal Scope = "global"
 )
 
-// ScopeOf reports whether cfg carries a project config layer under its
+// Scope reports whether the config carries a project config layer under its
 // project root. Global-scope projects share the global agent image.
-func ScopeOf(cfg Config) Scope {
-	root := cfg.ProjectRoot()
-	if root == "" {
+func (c *configImpl) Scope() Scope {
+	if c.projectRoot == "" {
 		return ScopeGlobal
 	}
-	prefix := filepath.Clean(root) + string(filepath.Separator)
-	for _, l := range cfg.ProjectStore().Layers() {
+	prefix := filepath.Clean(c.projectRoot) + string(filepath.Separator)
+	for _, l := range c.ProjectStore().Layers() {
 		if strings.HasPrefix(l.Path, prefix) {
 			return ScopeProject
 		}

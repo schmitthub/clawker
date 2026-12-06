@@ -20,7 +20,7 @@ Both stores also pass `storage.WithHeader(schemaHeader(...))`, so every write st
 
 **Precedence** (highest to lowest): project `clawker.yaml` (walk-up: closest to CWD wins) > user `clawker.yaml` in config dir > defaults YAML string.
 
-**Config floor**: `NewConfig` loads without a file layer, so setup and host-level commands (`init`, `settings`) and daemons keep the defaults-only behavior. `RequireConfigFile(cfg)` is the floor: it returns `ErrNoConfigFound` naming both paths when no project file under the root and no user-level file is loaded. The root command calls it for each command that needs a project. `ScopeOf(cfg)` reports `ScopeProject` when a layer sits under `cfg.ProjectRoot()`, else `ScopeGlobal`; `internal/docker.ImageProject` uses it.
+**Config floor**: `NewConfig` loads without a file layer, so setup and host-level commands (`init`, `settings`) and daemons keep the defaults-only behavior. `RequireConfigFile(cfg)` is the floor: it returns `ErrNoConfigFound` naming both paths when no project file under the root and no user-level file is loaded. The root command calls it for each command that needs a project. `cfg.Scope()` reports `ScopeProject` when a layer sits under `cfg.ProjectRoot()`, else `ScopeGlobal`; `internal/docker.ImageProject` uses it.
 
 Config dir resolution: `CLAWKER_CONFIG_DIR` > `$XDG_CONFIG_HOME/clawker` > `$AppData/clawker` (Windows) > `~/.config/clawker`
 Data dir: `CLAWKER_DATA_DIR` > `$XDG_DATA_HOME/clawker` > `~/.local/share/clawker`
@@ -62,7 +62,6 @@ State dir: `CLAWKER_STATE_DIR` > `$XDG_STATE_HOME/clawker` > `~/.local/state/cla
 ```go
 func NewConfig(opts ...NewConfigOption) (Config, error)          // Full production loading (defaults + discovery + merge); loads without a file layer
 func RequireConfigFile(cfg Config) error                         // ErrNoConfigFound when no project file and no user-level file is loaded
-func ScopeOf(cfg Config) Scope                                   // ScopeProject (a layer under ProjectRoot) or ScopeGlobal
 func WithProjectRoot(root string) NewConfigOption                // Bounds project-config walk-up at root (caller resolves it, e.g. project.Registry.ResolveRoot). Empty root → walk-up disabled (config-dir only; correct for CP/host-proxy/bridge daemons).
 func NewBlankConfig() (Config, error)                           // Defaults only, no file discovery (test double base)
 func NewFromString(projectYAML, settingsYAML string) (Config, error) // Raw YAML, NO defaults (precise test control)
