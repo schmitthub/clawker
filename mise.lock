@@ -220,10 +220,10 @@ url = "https://github.com/astral-sh/python-build-standalone/releases/download/20
 provenance = "github-attestations"
 
 [[tools.semgrep]]
-version = "1.182.1"
+version = "1.188.0"
 backend = "pypi:semgrep"
-specifiers = ["1.182.1"]
-uv = { path = ".mise/locks/semgrep/1.182.1", digest = "sha256:909afa836023c6f7221c36ae48139e62b24744f2358ac9c7c64dccbb5dc07216" }
+specifiers = ["1.188.0"]
+uv = { path = ".mise/locks/semgrep/1.188.0", digest = "sha256:4677384522c1200709bc1c1c0eab84cb6e38caa2889d2ed880d7fa73dd2bb12f" }
 
 [[tools.shellcheck]]
 version = "0.12.0"
