@@ -237,7 +237,7 @@ jobs:
             for (( page = 1; page <= MAX_PAGES; page++ )); do
               if ! list=$(candidates "$ref" "$page"); then failed=1; break; fi
               while read -r cid csha; do
-                [ -n "$cid" ] && [ "$cid" != end ] || continue
+                if [ -z "$cid" ] || [ "$cid" = end ]; then continue; fi
                 if [ "$csha" = "$BASE_SHA" ]; then id=$cid; break; fi
                 [[ "$ref" == refs/pull/* ]] || continue
                 read -r head_parent tree < <(gh api "$repo/git/commits/$csha" \
