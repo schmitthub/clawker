@@ -97,9 +97,9 @@ build:
           echo "$SHA  ${YQ_FILE}" | sha256sum -c - && \
           install -m 755 "${YQ_FILE}" /usr/local/bin/yq && \
           rm -f "${YQ_FILE}"
-      # mise installs actionlint and shellcheck at the versions in mise.toml,
-      # checked against mise.lock, when the actionlint hook first runs.
-      # Keep the version in lockstep with the mise version in lint.yml.
+      # mise installs the hook tools at the versions in mise.toml, checked
+      # against mise.lock, when a hook first runs. Keep the version in
+      # lockstep with the one in .github/actions/setup-mise-tools.
       - |-
         MISE_VERSION=v2026.12.3 && \
           ARCH=$(dpkg --print-architecture) && \
@@ -310,6 +310,12 @@ security:
             path: /koalaman/shellcheck/
           - action: allow
             path: /rhysd/actionlint/
+          - action: allow
+            path: /j178/prek/
+          - action: allow
+            path: /gotestyourself/gotestsum/
+          - action: allow
+            path: /google/osv-scanner/
           - action: allow
             path: /artempyanykh/marksman/
           - action: allow

@@ -41,10 +41,16 @@ jobs:
       - name: Restore embedded binaries
         uses: ./.github/actions/restore-embedded-binaries
 
+      - name: Install golangci-lint
+        uses: ./.github/actions/setup-mise-tools
+        with:
+          tools: golangci-lint
+
       - name: golangci-lint
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
-          version: v2.15.0
+          # The binary comes from mise (step above), not from this action.
+          install-mode: none
           args: ${{ inputs.go_patterns }}
 
   actionlint:
@@ -54,16 +60,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # mise.toml sets the actionlint and shellcheck versions; mise.lock holds
-      # their checksums. The prek hook uses the same files. The action runs
-      # "mise install --locked" because mise.lock is present. No tool cache:
-      # mise does not check a restored cache against mise.lock.
       - name: Install actionlint and shellcheck
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: ./.github/actions/setup-mise-tools
         with:
-          version: 2026.12.3
-          sha256: 81d651c94870c76e34958b41ddf9b8ff5fa7aec0bd0a496b2c141c1d1cb75640
-          cache: false
+          tools: actionlint shellcheck
 
       - name: actionlint
         run: |

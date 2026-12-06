@@ -809,7 +809,7 @@ pre-commit-install:
 
 # Run all prek hooks against all files
 pre-commit:
-	@prek run --all-files
+	@mise exec -- prek run --all-files
 
 # Print current storage golden values for manual review.
 # Interactive confirmation prevents accidental execution in CI.

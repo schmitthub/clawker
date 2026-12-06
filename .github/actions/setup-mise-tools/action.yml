@@ -1,0 +1,24 @@
+name: Set up mise tools
+description: >-
+  Installs development tools at the versions in mise.toml, checked against
+  mise.lock, so a CI job runs the same tool versions as the local hooks.
+  The repository must be checked out first.
+
+inputs:
+  tools:
+    description: Tool names from mise.toml, separated by spaces.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # The action runs "mise install --locked" because mise.lock is present.
+    # No tool cache: mise does not check a restored cache against mise.lock.
+    # Keep the mise version in lockstep with the one in .clawker.yaml.
+    - name: Install tools with mise
+      uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      with:
+        version: 2026.12.3
+        sha256: 81d651c94870c76e34958b41ddf9b8ff5fa7aec0bd0a496b2c141c1d1cb75640
+        cache: false
+        install_args: ${{ inputs.tools }}

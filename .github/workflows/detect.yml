@@ -400,6 +400,8 @@ jobs:
           filters: |
             files:
               - '.golangci.yml'
+              - 'mise.toml'
+              - 'mise.lock'
 
       # Configuration of osv-scanner.
       - name: Part scanconfig
@@ -411,6 +413,8 @@ jobs:
             files:
               - 'osv-scanner.toml'
               - 'prek.toml'
+              - 'mise.toml'
+              - 'mise.lock'
 
       # Python scripts and JavaScript hooks. They have no gated job; they
       # are here as CodeQL languages. The JavaScript analysis is scoped to
