@@ -33,7 +33,7 @@ The project gate: a command runs only inside a registered project that has a pro
 
 ## Testing
 
-`gate_internal_test.go` covers the project gate through `NewCmdRoot`; other root wiring is covered by downstream command tests and `make test`. Tests that need `NewCmdRoot` (e.g., `aliases_test.go`, `useraliases_test.go`) should pass empty strings for version and date.
+`gate_internal_test.go` covers the project gate through `NewCmdRoot`. `gate_matrix_internal_test.go` runs the gate for each top-level command in each cwd position (outside all projects, project root, below it, worktree, below a worktree, project root that contains the config dir); a new top-level command must get a class in its `gateClasses` table. Other root wiring is covered by downstream command tests and `make test`. Tests that need `NewCmdRoot` (e.g., `aliases_test.go`, `useraliases_test.go`) should pass empty strings for version and date.
 
 ## Builtin Aliases (`aliases.go`)
 
