@@ -47,6 +47,30 @@ jobs:
           version: v2.15.0
           args: ${{ inputs.go_patterns }}
 
+  actionlint:
+    name: actionlint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Keep the version in lockstep with the actionlint rev in prek.toml.
+      - name: Install actionlint
+        run: |
+          set -euo pipefail
+          ACTIONLINT_VERSION=1.7.12
+          ACTIONLINT_FILE="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          ACTIONLINT_SHA=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+          curl -sSfL "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${ACTIONLINT_FILE}" -o "${ACTIONLINT_FILE}"
+          echo "${ACTIONLINT_SHA}  ${ACTIONLINT_FILE}" | sha256sum --check
+          tar -xzf "${ACTIONLINT_FILE}" actionlint
+          sudo install -m 755 actionlint /usr/local/bin/actionlint
+          rm -f "${ACTIONLINT_FILE}" actionlint
+          actionlint -version
+
+      - name: actionlint
+        run: actionlint
+
   agent-compat:
     name: Agent compatibility
     runs-on: ubuntu-24.04

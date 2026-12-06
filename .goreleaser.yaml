@@ -4,7 +4,7 @@ project_name: clawker
 
 # We do NOT run `go generate` or `go mod tidy` from goreleaser. The four
 # embedded linux binaries are produced by `make release-embeds` as a dedicated
-# workflow step BEFORE goreleaser is invoked (see .github/workflows/release.yml).
+# workflow step BEFORE goreleaser is invoked (see .github/workflows/release-build.yml).
 # Running it here too would double the cold-runner build time. The release-embeds
 # step stages binaries under embeds/{amd64,arm64}/ which goreleaser's per-build
 # hooks below pull into the per-package internal/.../assets/ paths.

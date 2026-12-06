@@ -1,51 +1,69 @@
 name: Release
+run-name: Release ${{ inputs.tag_name }}
+
+# The release bot. Start it by hand with the tag name of the new release.
+#
+# Access control is the `release` environment, not repository write access:
+#   - Required reviewers on the environment are the only accounts that can
+#     let the job run.
+#   - The release App credentials are environment secrets, so no other
+#     workflow or job can read them.
+#
+# The job creates the tag on main as the release GitHub App. The App is a
+# bypass actor on the `releases` tag ruleset. The tag push starts
+# release-publish.yml (validate, build, sign, attest, publish), so the
+# Sigstore identity of each release stays anchored to refs/tags/<tag>. The
+# tag is created with an App token because a tag pushed with GITHUB_TOKEN
+# does not start other workflows.
 
 on:
-  push:
-    tags:
-      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Tag name for the release (example: v2026.12.1)"
+        required: true
+        type: string
 
-# Per-job permissions only — reusable workflows inherit from the calling job,
-# not from a workflow-level block. The `validate` job needs read-only contents
-# for fetch; the `build` job declares the full superset that the reusable's
-# steps require (goreleaser release write, Sigstore OIDC, attestation API).
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  validate:
-    name: Validate
+  tag:
+    name: Create release tag
     runs-on: ubuntu-24.04
-    permissions:
-      contents: read
+    environment: release
+    permissions: {}
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Validate request
+        env:
+          TAG_NAME: ${{ inputs.tag_name }}
+        run: |
+          if [[ "${GITHUB_REF}" != "refs/heads/main" ]]; then
+            echo "::error::Run this workflow from main (got '${GITHUB_REF}')"
+            exit 1
+          fi
+          if ! [[ "${TAG_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9._-]+)?(\+[a-zA-Z0-9._-]+)?$ ]]; then
+            echo "::error::Tag '${TAG_NAME}' is not valid semver (expected vMAJOR.MINOR.PATCH[-prerelease])"
+            exit 1
+          fi
+
+      - name: Create release App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          fetch-depth: 0
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
 
-      - name: Validate tag is semver
+      - name: Create tag
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          TAG_NAME: ${{ inputs.tag_name }}
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9._-]+)?(\+[a-zA-Z0-9._-]+)?$ ]]; then
-            echo "::error::Tag '$TAG' is not valid semver (expected vMAJOR.MINOR.PATCH[-prerelease])"
-            exit 1
-          fi
-
-      - name: Validate tag is on main
-        run: |
-          git fetch origin main
-          if ! git merge-base --is-ancestor "${{ github.sha }}" origin/main; then
-            echo "::error::Tag must point to a commit on the main branch"
-            exit 1
-          fi
-
-  build:
-    name: Build
-    needs: validate
-    permissions:
-      contents: write          # goreleaser publishes the GitHub release
-      id-token: write          # Sigstore OIDC token for attestation signing
-      attestations: write      # GitHub attestation API write
-      artifact-metadata: write # new in actions/attest@v4 — required even though listed only in the README Usage section, not the inline Examples block
-    uses: ./.github/workflows/release-build.yml
-    secrets:
-      HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+          gh api "repos/${GITHUB_REPOSITORY}/git/refs" \
+            -f "ref=refs/tags/${TAG_NAME}" \
+            -f "sha=${GITHUB_SHA}"
+          echo "Created tag ${TAG_NAME} at ${GITHUB_SHA}" >> "${GITHUB_STEP_SUMMARY}"

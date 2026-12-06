@@ -96,6 +96,15 @@ pass_filenames = false
 priority = "scan"
 
 [[repos.hooks]]
+id = "actionlint"
+name = "actionlint"
+# Expected version: 1.7.12 (must match the install step in lint.yml)
+entry = "actionlint"
+language = "system"
+files = '^\.github/workflows/.*\.ya?ml$'
+priority = "scan"
+
+[[repos.hooks]]
 id = "go-test"
 name = "Unit tests"
 entry = "make test"

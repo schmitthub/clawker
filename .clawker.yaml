@@ -104,6 +104,8 @@ build:
       - go install gotest.tools/gotestsum@latest
       - go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
       - go install github.com/matryer/moq@latest
+      # Keep in lockstep with the actionlint version in lint.yml and prek.toml.
+      - go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
       # Proto tools: run `make proto-tools` for the pinned buf, protoc-gen-go, and protoc-gen-go-grpc.
       # Situational: local release dry run. Enable when needed.
       # go install github.com/goreleaser/goreleaser/v2@latest

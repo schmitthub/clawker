@@ -28,6 +28,7 @@ MISSING=()
 command -v gitleaks    >/dev/null 2>&1 || MISSING+=("gitleaks    — brew install gitleaks")
 command -v semgrep     >/dev/null 2>&1 || MISSING+=("semgrep     — pip install semgrep")
 command -v golangci-lint >/dev/null 2>&1 || MISSING+=("golangci-lint — brew install golangci-lint")
+command -v actionlint  >/dev/null 2>&1 || MISSING+=("actionlint  — brew install actionlint")
 
 if [[ ${#MISSING[@]} -gt 0 ]]; then
     echo "Warning: some hook binaries are not installed. Those hooks will fail until installed:" >&2
