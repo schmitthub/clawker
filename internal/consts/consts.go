@@ -172,6 +172,12 @@ const (
 	EnvTestRepoDir = "CLAWKER_TEST_REPO_DIR"
 )
 
+// EnvGlobalImageName overrides the repository name of the global images
+// (default NamePrefix, so clawker:<tag>). A second clawker environment on
+// the same Docker daemon, such as the e2e suite, sets it so that its global
+// images do not replace the images of the first environment.
+const EnvGlobalImageName = "CLAWKER_GLOBAL_IMAGE_NAME"
+
 // GitHub project identity. Single source of truth for the owner/repo slug,
 // referenced by the update checker (releases API) and the changelog fetcher
 // (raw CHANGELOG.md). Other packages build their URLs from these consts rather

@@ -368,6 +368,20 @@ func TestImageTag(t *testing.T) {
 	}
 }
 
+func TestGlobalImageNameOverride(t *testing.T) {
+	t.Setenv("CLAWKER_GLOBAL_IMAGE_NAME", "clawker-other")
+	if got := DefaultAliasImageTag(""); got != "clawker-other:default" {
+		t.Errorf("DefaultAliasImageTag(\"\") = %q, want clawker-other:default", got)
+	}
+	if got := BaseImageTag(""); got != "clawker-other:base" {
+		t.Errorf("BaseImageTag(\"\") = %q, want clawker-other:base", got)
+	}
+	// The override does not change project images.
+	if got := DefaultAliasImageTag("myproj"); got != "clawker-myproj:default" {
+		t.Errorf("DefaultAliasImageTag(\"myproj\") = %q, want clawker-myproj:default", got)
+	}
+}
+
 func TestBaseImageTag(t *testing.T) {
 	tests := []struct {
 		project string

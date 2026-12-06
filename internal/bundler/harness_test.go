@@ -26,6 +26,7 @@ func looseHarnessEnv(t *testing.T) (*configmocks.ConfigMock, string) {
 	require.NoError(t, os.MkdirAll(root, 0o755))
 	cfg := configmocks.NewFromString("", "")
 	cfg.ProjectRootFunc = func() string { return root }
+	cfg.ScopeFunc = func() config.Scope { return config.ScopeProject }
 	return cfg, root
 }
 

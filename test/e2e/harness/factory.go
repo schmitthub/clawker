@@ -141,7 +141,16 @@ func NewFactory(t *testing.T, opts *FactoryOptions) (*cmdutil.Factory, *bytes.Bu
 				cfgErr = fmt.Errorf("harness: resolving project root for config walk-up: %w", rootErr)
 				return
 			}
-			cfg, cfgErr = opts.Config(config.WithProjectRoot(root))
+			mainRoot, mainErr := project.MainRoot(reg, root)
+			if mainErr != nil {
+				cfgErr = fmt.Errorf("harness: resolving main project root: %w", mainErr)
+				return
+			}
+			rootOpt := config.WithProjectRoot(root)
+			if mainRoot != root {
+				rootOpt = config.WithWorktreeOf(mainRoot)
+			}
+			cfg, cfgErr = opts.Config(rootOpt)
 		})
 		return cfg, cfgErr
 	}
@@ -313,7 +322,11 @@ func NewFactory(t *testing.T, opts *FactoryOptions) (*cmdutil.Factory, *bytes.Bu
 		if rootErr != nil {
 			return nil, fmt.Errorf("harness: resolving project root: %w", rootErr)
 		}
-		return opts.GitManager(root)
+		mainRoot, mainErr := project.MainRoot(r, root)
+		if mainErr != nil {
+			return nil, fmt.Errorf("harness: resolving main project root: %w", mainErr)
+		}
+		return opts.GitManager(mainRoot)
 	}
 
 	// --- HostProxy ---

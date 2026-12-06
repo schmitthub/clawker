@@ -22,18 +22,18 @@ func NewCmdRoot(f *cmdutil.Factory, version, buildDate string) (*cobra.Command, 
 
 ## PersistentPreRunE
 
-Currently a no-op (`return nil`). Cobra error/usage output is silenced globally via `SilenceErrors`/`SilenceUsage`; error rendering is handled in `Main`.
+The project gate: a command runs only inside a registered project that has a project or user-level config file (`cmdutil.RequireProject(f.ProjectRegistry, f.Config)`) unless it or an ancestor carries `cmdutil.AnnotationRunsAnywhere`. `markRunsAnywhere` marks the top-level commands in the `runsAnywhere` list after registration: `init`, `project`, `settings`, `controlplane`, `firewall`, `monitor`, `bundle`, `alias`, `plugin`, `auth`, `licenses`, `host-proxy`, `bridge`, `version`. User alias commands carry the mark too; the expanded command decides. `gate_internal_test.go` covers both sides. Cobra error/usage output is silenced globally via `SilenceErrors`/`SilenceUsage`; error rendering is handled in `Main`.
 
 ## Registered Commands
 
 - **Top-level:** `init` (alias for `project init`), `project`, `settings`, `plugin` (alias `skill`), `monitor`, `licenses`, `version`
 - **Management:** `alias`, `auth`, `bundle`, `container`, `controlplane`, `firewall`, `harness`, `image`, `prompt`, `stack`, `volume`, `network`, `worktree`
-- **Hidden internal:** `hostproxy`, `bridge`
+- **Hidden internal:** `host-proxy`, `bridge`
 - **User aliases:** registered last from `cfg.Aliases()` (merged across all project config layers; see below)
 
 ## Testing
 
-No unit tests for `root.go` — it is straightforward wiring and regressions surface via downstream command tests and `make test`. Tests that need `NewCmdRoot` (e.g., `aliases_test.go`, `useraliases_test.go`) should pass empty strings for version and date.
+`gate_internal_test.go` covers the project gate through `NewCmdRoot`. `gate_matrix_internal_test.go` runs the gate for each top-level command in each cwd position (outside all projects, project root, below it, worktree, below a worktree, project root that contains the config dir); a new top-level command must get a class in its `gateClasses` table. Other root wiring is covered by downstream command tests and `make test`. Tests that need `NewCmdRoot` (e.g., `aliases_test.go`, `useraliases_test.go`) should pass empty strings for version and date.
 
 ## Builtin Aliases (`aliases.go`)
 

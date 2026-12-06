@@ -217,6 +217,9 @@ var _ config.Config = &ConfigMock{}
 //			PurposeMonitoringFunc: func() string {
 //				panic("mock out the PurposeMonitoring method")
 //			},
+//			ScopeFunc: func() config.Scope {
+//				panic("mock out the Scope method")
+//			},
 //			SecurityConfigFunc: func() config.SecurityConfig {
 //				panic("mock out the SecurityConfig method")
 //			},
@@ -442,6 +445,9 @@ type ConfigMock struct {
 
 	// PurposeMonitoringFunc mocks the PurposeMonitoring method.
 	PurposeMonitoringFunc func() string
+
+	// ScopeFunc mocks the Scope method.
+	ScopeFunc func() config.Scope
 
 	// SecurityConfigFunc mocks the SecurityConfig method.
 	SecurityConfigFunc func() config.SecurityConfig
@@ -672,6 +678,9 @@ type ConfigMock struct {
 		// PurposeMonitoring holds details about calls to the PurposeMonitoring method.
 		PurposeMonitoring []struct {
 		}
+		// Scope holds details about calls to the Scope method.
+		Scope []struct {
+		}
 		// SecurityConfig holds details about calls to the SecurityConfig method.
 		SecurityConfig []struct {
 		}
@@ -760,6 +769,7 @@ type ConfigMock struct {
 	lockPurposeAgent          sync.RWMutex
 	lockPurposeFirewall       sync.RWMutex
 	lockPurposeMonitoring     sync.RWMutex
+	lockScope                 sync.RWMutex
 	lockSecurityConfig        sync.RWMutex
 	lockSettingsFileName      sync.RWMutex
 	lockSettingsStore         sync.RWMutex
@@ -2568,6 +2578,33 @@ func (mock *ConfigMock) PurposeMonitoringCalls() []struct {
 	mock.lockPurposeMonitoring.RLock()
 	calls = mock.calls.PurposeMonitoring
 	mock.lockPurposeMonitoring.RUnlock()
+	return calls
+}
+
+// Scope calls ScopeFunc.
+func (mock *ConfigMock) Scope() config.Scope {
+	if mock.ScopeFunc == nil {
+		panic("ConfigMock.ScopeFunc: method is nil but Config.Scope was just called")
+	}
+	callInfo := struct {
+	}{}
+	mock.lockScope.Lock()
+	mock.calls.Scope = append(mock.calls.Scope, callInfo)
+	mock.lockScope.Unlock()
+	return mock.ScopeFunc()
+}
+
+// ScopeCalls gets all the calls that were made to Scope.
+// Check the length with:
+//
+//	len(mockedConfig.ScopeCalls())
+func (mock *ConfigMock) ScopeCalls() []struct {
+} {
+	var calls []struct {
+	}
+	mock.lockScope.RLock()
+	calls = mock.calls.Scope
+	mock.lockScope.RUnlock()
 	return calls
 }
 

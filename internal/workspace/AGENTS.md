@@ -73,7 +73,7 @@ type SetupMountsResult struct {
 }
 
 func ResolveMode(override, defaultMode string) (config.Mode, error)  // mode precedence: CLI --mode override wins, else config default; empty resolves to ModeBind (ParseMode default), only unrecognized non-empty errors
-var ErrWorktreeSnapshot error  // sentinel: worktree + snapshot rejected. SetupMounts keys on ProjectRootDir != ""; CreateContainer fail-fast keys on the --worktree flag — equivalent because resolveWorkDir sets ProjectRootDir iff a worktree is requested
+var ErrWorktreeSnapshot error  // sentinel: worktree + snapshot rejected. SetupMounts keys on ProjectRootDir != ""; CreateContainer fail-fast keys on the --worktree flag — the caller sets ProjectRootDir for --worktree and for a cwd in a recorded worktree
 func SetupMounts(ctx context.Context, client *docker.Client, cfg SetupMountsConfig) (*SetupMountsResult, error)
 func GetConfigVolumeMounts(projectName, agentName, harnessName string, volumes []config.VolumeSpec) ([]mount.Mount, error)
 func GetHostStateMount(hostDir, dest string) (mount.Mount, error)  // bind, RW; dest is container-home-relative; errors when source not absolute

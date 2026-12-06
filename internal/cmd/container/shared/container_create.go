@@ -1885,6 +1885,27 @@ func resolveProjectRoot(registry func() (project.Registry, error), log *logger.L
 	return root, nil
 }
 
+// worktreeMainRoot returns the main repository root when checkout (a result
+// of resolveProjectRoot) is the directory of a recorded worktree. It returns
+// "" for a registered root and for an empty checkout.
+func worktreeMainRoot(registry func() (project.Registry, error), checkout string) (string, error) {
+	if checkout == "" {
+		return "", nil
+	}
+	reg, err := registry()
+	if err != nil {
+		return "", fmt.Errorf("loading project registry: %w", err)
+	}
+	mainRoot, err := project.MainRoot(reg, checkout)
+	if err != nil {
+		return "", fmt.Errorf("resolving main project root: %w", err)
+	}
+	if mainRoot == checkout {
+		return "", nil
+	}
+	return mainRoot, nil
+}
+
 func resolveWorkDir(ctx context.Context, containerOpts *ContainerCreateOptions, agentName string, projectRoot string, projectManager func() (project.ProjectManager, error), log *logger.Logger) (wd string, projectRootDir string, err error) {
 	if containerOpts.Worktree != "" {
 		wtSpec, err := cmdutil.ParseWorktreeFlag(containerOpts.Worktree, agentName)
@@ -2143,10 +2164,25 @@ func prepareWorkspace(ctx context.Context, opts *CreateContainerOptions, agentNa
 		return nil, err
 	}
 
-	// Ignore file lives at the registry-resolved project root; empty root
-	// (no registered project) means no ignore patterns.
+	// A command in a recorded worktree, without --worktree, uses that
+	// worktree as the workspace. It is a worktree container, the same as with
+	// --worktree: the main .git directory is mounted so Git works, and
+	// SetupMounts rejects snapshot mode (workspace.ErrWorktreeSnapshot).
+	mainRoot, err := worktreeMainRoot(opts.ProjectRegistry, projectRoot)
+	if err != nil {
+		return nil, err
+	}
+	if projectRootDir == "" {
+		projectRootDir = mainRoot
+	}
+
+	// The ignore file is at the main project root, also for a worktree; an
+	// empty root (no registered project) means no ignore patterns.
 	var ignoreFile string
-	if projectRoot != "" {
+	switch {
+	case mainRoot != "":
+		ignoreFile = filepath.Join(mainRoot, consts.IgnoreFile)
+	case projectRoot != "":
 		ignoreFile = filepath.Join(projectRoot, consts.IgnoreFile)
 	}
 

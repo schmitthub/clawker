@@ -3,9 +3,11 @@ package docker
 import (
 	"fmt"
 	"math/rand" // nosemgrep: go.lang.security.audit.crypto.math_random.math-random-used -- non-security random for Docker-style name generation
+	"os"
 	"regexp"
 	"strings"
 
+	"github.com/schmitthub/clawker/internal/config"
 	"github.com/schmitthub/clawker/internal/consts"
 )
 
@@ -251,6 +253,18 @@ func HarnessVolumeName(project, agent, harness, volume string) (string, error) {
 	return VolumeName(project, agent, consts.JoinIdentity(harness, volume))
 }
 
+// ImageProject returns the project segment for image names: the project
+// name when the project has its own config, or "" for a global-scope
+// project (configured only by the user-level clawker.yaml), so every such
+// project shares the global clawker:<tag> images instead of building a
+// duplicate per project.
+func ImageProject(cfg config.Config, project string) string {
+	if cfg.Scope() == config.ScopeGlobal {
+		return ""
+	}
+	return project
+}
+
 // ImageTag generates the legacy image tag: clawker-project:latest. New
 // builds tag by harness (HarnessImageTag); resolution still accepts :latest
 // as the legacy fallback for images built before harness tags existed.
@@ -278,9 +292,18 @@ func BaseImageTag(project string) string {
 	return imageRef(project, consts.ImageTagBase)
 }
 
+// globalImageRepo is the repository name of the global images. The build and
+// the image lookup must use the same name.
+func globalImageRepo() string {
+	if name := os.Getenv(consts.EnvGlobalImageName); name != "" {
+		return name
+	}
+	return NamePrefix
+}
+
 func imageRef(project, tag string) string {
 	if project == "" {
-		return NamePrefix + ":" + tag
+		return globalImageRepo() + ":" + tag
 	}
 	return fmt.Sprintf("%s-%s:%s", NamePrefix, project, tag)
 }

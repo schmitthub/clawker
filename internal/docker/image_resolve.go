@@ -65,7 +65,7 @@ func matchPreferredTag(items []ImageSummary, wantTags []string) string {
 // findProjectImage.
 func (c *Client) findGlobalImage(ctx context.Context, wantTags []string) (string, error) {
 	f := c.ClawkerFilter().
-		Add("reference", NamePrefix)
+		Add("reference", globalImageRepo())
 
 	result, err := c.ImageList(ctx, ImageListOptions{
 		Filters: f,

@@ -39,7 +39,7 @@ func New(t *testing.T, opts ...Option) *Env
 
 Pass `nil` for `gitFactory` if worktree operations are not needed.
 
-`WithConfig` anchors project-config walk-up at the root resolved from the isolated registry (`env.Registry(t).CurrentRoot()`); `project.ErrNotInProject` degrades to an empty anchor, any other registry error fails the test. Seed registry YAML before applying the option if the test needs a project anchor.
+`WithConfig` anchors project-config walk-up at the root resolved from the isolated registry (`env.Registry(t).CurrentRoot()`); a cwd in a recorded worktree loads the main root with `config.WithWorktreeOf`, as the factory does; `project.ErrNotInProject` degrades to an empty anchor, any other registry error fails the test. Seed registry YAML before applying the option if the test needs a project anchor.
 
 ## ConfigFile Constants
 

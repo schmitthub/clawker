@@ -46,6 +46,7 @@ func newMockFrom(cfg config.Config) *ConfigMock {
 	mock.ProjectStoreFunc = cfg.ProjectStore
 	mock.SettingsStoreFunc = cfg.SettingsStore
 	mock.ProjectRootFunc = cfg.ProjectRoot
+	mock.ScopeFunc = cfg.Scope
 
 	// Project value accessors
 	mock.ProjectNameFunc = cfg.ProjectName

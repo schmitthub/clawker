@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	moby "github.com/moby/moby/client"
+
+	"github.com/schmitthub/clawker/internal/consts"
 )
 
 // defaultWantTags is the no-selector preference order: :default alias first,
@@ -52,8 +54,8 @@ func TestFindGlobalImage(t *testing.T) {
 			t.Errorf("ImageList filters missing managed label, got %v", labelFilters)
 		}
 		refFilters := gotOpts.Filters["reference"]
-		if _, ok := refFilters[NamePrefix]; !ok {
-			t.Errorf("ImageList filters missing global repo reference %q, got %v", NamePrefix, refFilters)
+		if _, ok := refFilters[globalImageRepo()]; !ok {
+			t.Errorf("ImageList filters missing global repo reference %q, got %v", globalImageRepo(), refFilters)
 		}
 	})
 
@@ -108,7 +110,7 @@ func TestResolveImageWithSource(t *testing.T) {
 	// return projectItems, global-reference queries return globalItems.
 	imageListByFilter := func(projectLabel string, projectItems, globalItems []ImageSummary) func(context.Context, moby.ImageListOptions) (moby.ImageListResult, error) {
 		return func(_ context.Context, opts moby.ImageListOptions) (moby.ImageListResult, error) {
-			if _, ok := opts.Filters["reference"][NamePrefix]; ok {
+			if _, ok := opts.Filters["reference"][globalImageRepo()]; ok {
 				return moby.ImageListResult{Items: globalItems}, nil
 			}
 			for key := range opts.Filters["label"] {
@@ -224,6 +226,27 @@ func TestResolveImageWithSource(t *testing.T) {
 		}
 		if result.Source != ImageSourceGlobal {
 			t.Errorf("Source = %q, want %q", result.Source, ImageSourceGlobal)
+		}
+	})
+
+	t.Run("global scope looks up the overridden repository", func(t *testing.T) {
+		t.Setenv(consts.EnvGlobalImageName, "clawker-other")
+		cfg := testConfig(t, `{}`)
+		client, fakeAPI := newTestClientWithConfig(cfg)
+		// The daemon returns only the images of the repository in the filter.
+		fakeAPI.ImageListFn = func(_ context.Context, opts moby.ImageListOptions) (moby.ImageListResult, error) {
+			if _, ok := opts.Filters["reference"]["clawker-other"]; ok {
+				return moby.ImageListResult{Items: []ImageSummary{summaryWithTags("clawker-other:default")}}, nil
+			}
+			return moby.ImageListResult{}, nil
+		}
+
+		result, err := client.ResolveImageWithSource(ctx, "", "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if result == nil || result.Reference != "clawker-other:default" {
+			t.Fatalf("result = %+v, want clawker-other:default", result)
 		}
 	})
 
