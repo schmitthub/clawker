@@ -68,6 +68,21 @@ jobs:
           rm -f "${ACTIONLINT_FILE}" actionlint
           actionlint -version
 
+      # actionlint runs shellcheck on each run block. The runner image has an
+      # older shellcheck with different findings, so install an exact version.
+      - name: Install shellcheck
+        run: |
+          set -euo pipefail
+          SHELLCHECK_VERSION=0.12.0
+          SHELLCHECK_FILE="shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          SHELLCHECK_SHA=28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
+          curl -sSfL "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/${SHELLCHECK_FILE}" -o "${SHELLCHECK_FILE}"
+          echo "${SHELLCHECK_SHA}  ${SHELLCHECK_FILE}" | sha256sum --check
+          tar -xJf "${SHELLCHECK_FILE}" "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
+          sudo install -m 755 "shellcheck-v${SHELLCHECK_VERSION}/shellcheck" /usr/local/bin/shellcheck
+          rm -rf "${SHELLCHECK_FILE}" "shellcheck-v${SHELLCHECK_VERSION}"
+          shellcheck --version
+
       - name: actionlint
         run: actionlint
 

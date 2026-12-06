@@ -29,6 +29,8 @@ command -v gitleaks    >/dev/null 2>&1 || MISSING+=("gitleaks    — brew instal
 command -v semgrep     >/dev/null 2>&1 || MISSING+=("semgrep     — pip install semgrep")
 command -v golangci-lint >/dev/null 2>&1 || MISSING+=("golangci-lint — brew install golangci-lint")
 command -v actionlint  >/dev/null 2>&1 || MISSING+=("actionlint  — brew install actionlint")
+# actionlint skips its shell checks, with no message, when shellcheck is missing.
+command -v shellcheck  >/dev/null 2>&1 || MISSING+=("shellcheck  — brew install shellcheck")
 
 if [[ ${#MISSING[@]} -gt 0 ]]; then
     echo "Warning: some hook binaries are not installed. Those hooks will fail until installed:" >&2
