@@ -452,7 +452,18 @@ func configFunc(f *cmdutil.Factory) func() (config.Config, error) {
 				cfgErr = fmt.Errorf("resolving project root for config walk-up: %w", err)
 				return
 			}
-			loaded, err := config.NewConfig(config.WithProjectRoot(root))
+			// In a worktree the project files are at the main root, which is
+			// not an ancestor of cwd.
+			mainRoot, err := project.MainRoot(reg, root)
+			if err != nil {
+				cfgErr = fmt.Errorf("resolving main project root: %w", err)
+				return
+			}
+			rootOpt := config.WithProjectRoot(root)
+			if mainRoot != root {
+				rootOpt = config.WithWorktreeOf(mainRoot)
+			}
+			loaded, err := config.NewConfig(rootOpt)
 			if err != nil {
 				cfgErr = fmt.Errorf("loading config: %w", err)
 				return
@@ -492,7 +503,13 @@ func gitManagerFunc(f *cmdutil.Factory) func() (*git.GitManager, error) {
 				mgrErr = fmt.Errorf("failed to get project root: %w", err)
 				return
 			}
-			mgr, mgrErr = git.NewGitManager(projectRoot)
+			// The git manager works on the main repository, also from a worktree.
+			mainRoot, err := project.MainRoot(reg, projectRoot)
+			if err != nil {
+				mgrErr = fmt.Errorf("resolving main project root: %w", err)
+				return
+			}
+			mgr, mgrErr = git.NewGitManager(mainRoot)
 		})
 		return mgr, mgrErr
 	}

@@ -122,4 +122,22 @@ func TestWorktreeGitAccess_E2E(t *testing.T) {
 	require.NoError(t, listRes.Err, "container list in the worktree failed\nstdout: %s\nstderr: %s",
 		listRes.Stdout, listRes.Stderr)
 	assert.Contains(t, listRes.Stdout, "wtprobe")
+
+	// A container started from inside the worktree, without --worktree, uses
+	// the worktree as its workspace and has a Git repository that works.
+	inRes := h.Run("container", "run", "--detach", "--agent", "wtinside", "@", "sleep", "infinity")
+	require.NoError(t, inRes.Err, "container run in the worktree failed\nstdout: %s\nstderr: %s",
+		inRes.Stdout, inRes.Stderr)
+	t.Cleanup(func() {
+		if res := h.Run("container", "stop", "--agent", "wtinside"); res.Err != nil {
+			t.Logf("cleanup: container stop failed: %v\nstdout: %s\nstderr: %s",
+				res.Err, res.Stdout, res.Stderr)
+		}
+	})
+	insideRes := h.ExecInContainer("wtinside", "sh", "-c",
+		"pwd && git rev-parse --abbrev-ref HEAD && git status --porcelain")
+	require.NoError(t, insideRes.Err, "Git in a container started in the worktree must work\nstdout: %s\nstderr: %s",
+		insideRes.Stdout, insideRes.Stderr)
+	assert.Contains(t, insideRes.Stdout, wtPath)
+	assert.Contains(t, insideRes.Stdout, "e2e/probe")
 }

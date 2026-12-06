@@ -238,6 +238,9 @@ type newConfigOptions struct {
 	projectYAML  string
 	settingsYAML string
 	projectRoot  string
+	// worktree is true when cwd is in a worktree of the project: projectRoot
+	// is then not an ancestor of cwd.
+	worktree bool
 }
 
 // NewConfig loads all clawker configuration files into a Config.
@@ -258,8 +261,14 @@ func NewConfig(opts ...NewConfigOption) (Config, error) {
 	} else {
 		projectOpts = append(projectOpts, storage.WithDefaultsFromStruct[Project]())
 	}
+	if options.worktree {
+		// cwd is not below the project root, so there is no walk-up. The
+		// project files of the root itself apply, as for a command at the root.
+		projectOpts = append(projectOpts, storage.WithDirs(options.projectRoot))
+	} else {
+		projectOpts = append(projectOpts, storage.WithWalkUp(options.projectRoot))
+	}
 	projectOpts = append(projectOpts,
-		storage.WithWalkUp(options.projectRoot),
 		storage.WithConfigDir(),
 		storage.WithDotDefault(),
 		storage.WithMigrations(ProjectMigrations()...),
@@ -405,6 +414,19 @@ func hasFileLayer(layers []storage.LayerInfo) bool {
 func WithProjectRoot(root string) NewConfigOption {
 	return func(o *newConfigOptions) {
 		o.projectRoot = root
+	}
+}
+
+// WithWorktreeOf is for a cwd in a worktree of the project at root (the
+// worktree directory is not below root). The project files of root apply, as
+// they do for a `--worktree` container that is started at root: there is no
+// walk-up, and the files in the worktree checkout are not read. root is also
+// the result of Config.ProjectRoot. The caller gets root from
+// project.MainRoot.
+func WithWorktreeOf(root string) NewConfigOption {
+	return func(o *newConfigOptions) {
+		o.projectRoot = root
+		o.worktree = true
 	}
 }
 

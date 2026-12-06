@@ -135,3 +135,41 @@ func (r *registryImpl) CurrentRoot() (string, error) {
 	}
 	return r.ResolveRoot(cwd)
 }
+
+// indexOfWorktree returns the index of the entry that records a worktree at
+// path, or -1.
+func indexOfWorktree(entries []ProjectEntry, path string) int {
+	resolved := resolveRootPath(path)
+	for i, entry := range entries {
+		for _, wt := range entry.Worktrees {
+			if strings.TrimSpace(wt.Path) != "" && resolveRootPath(wt.Path) == resolved {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+// MainRoot returns the root of the project that owns checkout. checkout is a
+// result of ResolveRoot: a registered root, or the directory of a recorded
+// worktree. A registered root is returned as given. For a worktree, the
+// result is the root of its project: the project files (clawker.yaml, the
+// ignore file, the .git directory) are there, not in the worktree. A
+// directory that is a registered root and also a recorded worktree is a root.
+// An empty or unknown checkout is returned as given.
+func MainRoot(reg Registry, checkout string) (string, error) {
+	if checkout == "" {
+		return "", nil
+	}
+	entries, err := reg.Projects()
+	if err != nil {
+		return "", fmt.Errorf("reading project registry: %w", err)
+	}
+	if indexOfRoot(entries, checkout) >= 0 {
+		return checkout, nil
+	}
+	if i := indexOfWorktree(entries, checkout); i >= 0 {
+		return entries[i].Root, nil
+	}
+	return checkout, nil
+}

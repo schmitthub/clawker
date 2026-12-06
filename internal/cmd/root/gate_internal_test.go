@@ -121,14 +121,24 @@ func TestProjectGate_Worktree(t *testing.T) {
 	t.Chdir(wt)
 	configDir := t.TempDir()
 	t.Setenv(consts.EnvConfigDir, configDir)
-	require.NoError(t, os.WriteFile(filepath.Join(configDir, consts.ProjectConfigFile), []byte("{}\n"), 0o644))
-	cfg, err := config.NewConfig(config.WithProjectRoot(wt))
-	require.NoError(t, err)
+	// The project file is at the main root only: it is not committed, so the
+	// worktree checkout does not have it. There is no user-level file.
+	require.NoError(t, os.WriteFile(filepath.Join(root, "."+consts.ProjectConfigFile), []byte("{}\n"), 0o644))
 
 	seed := fmt.Sprintf(
 		"projects:\n  - name: demo\n    root: %s\n    worktrees:\n      feat:\n        path: %s\n",
 		root, wt,
 	)
+	reg, err := project.NewRegistryFromString(seed)
+	require.NoError(t, err)
+	checkout, err := reg.CurrentRoot()
+	require.NoError(t, err)
+	mainRoot, err := project.MainRoot(reg, checkout)
+	require.NoError(t, err)
+	require.Equal(t, root, mainRoot)
+	cfg, err := config.NewConfig(config.WithWorktreeOf(mainRoot))
+	require.NoError(t, err)
+
 	cmd, err := NewCmdRoot(gateFactory(t, seed, cfg), "", "")
 	require.NoError(t, err)
 	target, _, err := cmd.Find([]string{"container", "list"})

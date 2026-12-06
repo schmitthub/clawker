@@ -226,6 +226,8 @@ Resolves host path for container workspace mount when `--worktree` is set:
 
 The `--worktree` flag is idempotent (get-or-create), unlike `clawker worktree add` (create-only). It is a limited happy-path shortcut: it always passes `noTrack=false` (default track-on-match — a branch matching a remote-tracking ref is checked out from the remote tip with upstream configured). The `--no-track` opt-out lives only on `clawker worktree add`, not on this shortcut.
 
+A command that starts in a recorded worktree without `--worktree` uses that worktree as the workspace (`resolveProjectRoot` returns the worktree directory). `prepareWorkspace` gets the main root from `worktreeMainRoot` (`project.MainRoot`). In bind mode it sets `ProjectRootDir` to the main root, so the main `.git` is mounted as for `--worktree`. In snapshot mode it does not: the worktree is copied without the host `.git` bind. The ignore file is read from the main root.
+
 ## Home Directory Safety (`safety.go`)
 
 `IsOutsideHome(dir string) bool` -- pure function, returns `true` when `dir` is `$HOME` itself or outside `$HOME`. Uses `filepath.EvalSymlinks` + `filepath.Rel`. Returns `false` on resolution error (conservative).

@@ -64,6 +64,7 @@ func NewConfig(opts ...NewConfigOption) (Config, error)          // Full product
 func RequireConfigFile(cfg Config) error                         // ErrNoConfigFound when no project file and no user-level file is loaded
 func UserConfigFile(cfg Config) string                          // Path of the loaded user-level clawker.yaml / clawker.yml, or ""
 func WithProjectRoot(root string) NewConfigOption                // Bounds project-config walk-up at root (caller resolves it, e.g. project.Registry.ResolveRoot). Empty root → walk-up disabled (config-dir only; correct for CP/host-proxy/bridge daemons).
+func WithWorktreeOf(root string) NewConfigOption                 // cwd is in a worktree of the project at root (root is not an ancestor of cwd). Loads the project files of root itself, no walk-up; files in the worktree checkout are not read. root is also ProjectRoot(). The caller gets root from project.MainRoot.
 func NewBlankConfig() (Config, error)                           // Defaults only, no file discovery (test double base)
 func NewFromString(projectYAML, settingsYAML string) (Config, error) // Raw YAML, NO defaults (precise test control)
 func NewProjectStoreFromPreset(presetYAML string) (*storage.Store[Project], error) // Isolated project store seeded from preset YAML only (storage.NewFromString) — no file discovery, no user-level merging. For project init.

@@ -315,3 +315,71 @@ func TestProjectManager_ResolvePathWorktree(t *testing.T) {
 	_, err = mgr.ResolvePath(context.Background(), mkdirAll(t, env, "elsewhere"))
 	require.ErrorIs(t, err, project.ErrProjectNotFound)
 }
+
+func TestMainRoot(t *testing.T) {
+	env := testenv.New(t)
+	root := mkdirAll(t, env, "proj")
+	wt := mkdirAll(t, env, "worktrees", "proj-feat")
+	other := mkdirAll(t, env, "elsewhere")
+	reg, err := project.NewRegistryFromString(worktreeRegistryYAML(root, wt))
+	require.NoError(t, err)
+
+	for _, tc := range []struct {
+		name, checkout, want string
+	}{
+		{name: "registered root is the main root", checkout: root, want: root},
+		{name: "recorded worktree gives the root of its project", checkout: wt, want: root},
+		{name: "unknown directory is returned as given", checkout: other, want: other},
+		{name: "empty checkout stays empty", checkout: "", want: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, mainErr := project.MainRoot(reg, tc.checkout)
+			require.NoError(t, mainErr)
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
+// A command in a worktree uses the project files of the main root. The
+// worktree checkout does not have them when the project file is not
+// committed, and the main root is not an ancestor of the worktree.
+func TestWorktreeCwd_LoadsMainRootConfig(t *testing.T) {
+	env := testenv.New(t)
+	root := mkdirAll(t, env, "proj")
+	wt := mkdirAll(t, env, "worktrees", "proj-feat")
+	sub := mkdirAll(t, env, "worktrees", "proj-feat", "pkg")
+	env.WriteYAML(t, testenv.ProjectRegistry, "", worktreeRegistryYAML(root, wt))
+	env.WriteYAML(t, testenv.ProjectConfig, root, "workspace:\n  default_mode: snapshot\n")
+	// A file in the worktree checkout is not a layer.
+	env.WriteYAML(t, testenv.ProjectConfig, wt, "workspace:\n  default_mode: bind\n")
+
+	for _, cwd := range []string{wt, sub} {
+		t.Run(strings.TrimPrefix(cwd, env.Dirs.Base), func(t *testing.T) {
+			t.Chdir(cwd)
+			checkout, err := env.Registry(t).CurrentRoot()
+			require.NoError(t, err)
+			assert.Equal(t, wt, checkout)
+
+			mainRoot, err := project.MainRoot(env.Registry(t), checkout)
+			require.NoError(t, err)
+			cfg, err := config.NewConfig(config.WithWorktreeOf(mainRoot))
+			require.NoError(t, err)
+			require.NoError(t, config.RequireConfigFile(cfg))
+			assert.Equal(t, root, cfg.ProjectRoot())
+			assert.Equal(t, config.ScopeProject, cfg.Scope())
+			assert.Equal(t, config.ModeSnapshot, cfg.WorkspaceDefaultMode())
+		})
+	}
+
+	// testenv has the same wiring as the factory.
+	t.Run("testenv config", func(t *testing.T) {
+		t.Chdir(sub)
+		cfg := testenv.New(t, func(t *testing.T, e *testenv.Env) {
+			t.Helper()
+			e.WriteYAML(t, testenv.ProjectRegistry, "", worktreeRegistryYAML(root, wt))
+		}, testenv.WithConfig()).Config()
+		require.NoError(t, config.RequireConfigFile(cfg))
+		assert.Equal(t, root, cfg.ProjectRoot())
+		assert.Equal(t, config.ScopeProject, cfg.Scope())
+	})
+}
