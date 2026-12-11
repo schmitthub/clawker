@@ -20,6 +20,8 @@ Both stores also pass `storage.WithHeader(schemaHeader(...))`, so every write st
 
 **Precedence** (highest to lowest): project `clawker.yaml` (walk-up: closest to CWD wins) > user `clawker.yaml` in config dir > defaults YAML string.
 
+**Config floor**: `NewConfig` loads without a file layer, so setup and host-level commands (`init`, `settings`) and daemons keep the defaults-only behavior. `RequireConfigFile(cfg)` is the floor: it returns `ErrNoConfigFound` naming both paths when no project file under the root and no user-level file is loaded. The root command calls it for each command that needs a project. `cfg.Scope()` reports `ScopeProject` when a layer sits under `cfg.ProjectRoot()`, else `ScopeGlobal`. A layer in the config dir is the user-level file and never gives project scope, also when the config dir is below the root (a project at `$HOME`); `internal/docker.ImageProject` uses it.
+
 Config dir resolution: `CLAWKER_CONFIG_DIR` > `$XDG_CONFIG_HOME/clawker` > `$AppData/clawker` (Windows) > `~/.config/clawker`
 Data dir: `CLAWKER_DATA_DIR` > `$XDG_DATA_HOME/clawker` > `~/.local/share/clawker`
 State dir: `CLAWKER_STATE_DIR` > `$XDG_STATE_HOME/clawker` > `~/.local/state/clawker`
@@ -58,8 +60,11 @@ State dir: `CLAWKER_STATE_DIR` > `$XDG_STATE_HOME/clawker` > `~/.local/state/cla
 ### Constructors & Package Functions
 
 ```go
-func NewConfig(opts ...NewConfigOption) (Config, error)          // Full production loading (defaults + discovery + merge)
+func NewConfig(opts ...NewConfigOption) (Config, error)          // Full production loading (defaults + discovery + merge); loads without a file layer
+func RequireConfigFile(cfg Config) error                         // ErrNoConfigFound when no project file and no user-level file is loaded
+func UserConfigFile(cfg Config) string                          // Path of the loaded user-level clawker.yaml / clawker.yml, or ""
 func WithProjectRoot(root string) NewConfigOption                // Bounds project-config walk-up at root (caller resolves it, e.g. project.Registry.ResolveRoot). Empty root → walk-up disabled (config-dir only; correct for CP/host-proxy/bridge daemons).
+func WithWorktreeOf(root string) NewConfigOption                 // cwd is in a worktree of the project at root (root is not an ancestor of cwd). Loads the project files of root itself, no walk-up; files in the worktree checkout are not read. root is also ProjectRoot(). The caller gets root from project.MainRoot.
 func NewBlankConfig() (Config, error)                           // Defaults only, no file discovery (test double base)
 func NewFromString(projectYAML, settingsYAML string) (Config, error) // Raw YAML, NO defaults (precise test control)
 func NewProjectStoreFromPreset(presetYAML string) (*storage.Store[Project], error) // Isolated project store seeded from preset YAML only (storage.NewFromString) — no file discovery, no user-level merging. For project init.
@@ -196,7 +201,7 @@ Import as `configmocks "github.com/schmitthub/clawker/internal/config/mocks"`.
 - **`*bool` pointers in schema** — Nil means "not set" (defaults apply). Non-nil `false` means "explicitly disabled". Callers must handle nil when accessing raw schema fields on a group struct. `FirewallEnabled()` and the nil-tolerant methods on the group structs (`HostProxyEnabled()`, `MountProjectsEnabled()`, `GitSSHEnabled()`, …) handle nil-to-default conversion.
 - **Unset vs set-empty** — a bare `key:` is unset (transparent: lower layers and defaults show through, `Get` → `ErrKeyNotFound`, accessor → zero value); an explicit `""`/`[]`/`{}` is set-and-empty and wins the merge. Clearing a field is `Remove`, never `Set(key, "")`.
 - **Nil vs zero** — Nil pointers/slices mean "not set" (excluded from storage tree). Non-nil zero values mean "explicitly set to zero" (included). This is a semantic distinction in schema design.
-- **No env var overrides** — `CLAWKER_*` env vars affect only directory resolution (`CLAWKER_CONFIG_DIR`, etc.), not config values. The one deliberate exception: `DockerHost()` honors `$DOCKER_HOST` over `docker.host` — that variable is the docker CLI's own contract. It also reads the active docker context below the setting (`internal/docker/context`), which is the only place a stock rootless install records its daemon address. The value is a full address, scheme and all, returned raw — a caller needing a bind-mount source takes the path out of it itself.
+- **No env var overrides** — `CLAWKER_*` env vars affect only directory resolution (`CLAWKER_CONFIG_DIR`, etc.) and the global image name (`CLAWKER_GLOBAL_IMAGE_NAME`, read in `internal/docker`), not config values. The one deliberate exception: `DockerHost()` honors `$DOCKER_HOST` over `docker.host` — that variable is the docker CLI's own contract. It also reads the active docker context below the setting (`internal/docker/context`), which is the only place a stock rootless install records its daemon address. The value is a full address, scheme and all, returned raw — a caller needing a bind-mount source takes the path out of it itself.
 - **Registry owned by project** — both the `ProjectRegistry`/`ProjectEntry`/`WorktreeEntry` schema types and the `Store[ProjectRegistry]` live in `internal/project`. `config` has no registry surface.
 - **Harness/overlay names fail the whole load, not just the field** — `NewConfig`/`NewFromString`/`NewBlankConfig` all call `validateProjectNodes` after loading the project store; a `harnesses:`/`build.harnesses:` key that fails `internal/consts.ValidateHarnessRef` (not lowercase kebab-case, >32 chars per segment, a bad qualified segment count, or a reserved image-tag alias used bare) returns a hard error from the constructor, not a partial/degraded `Config`.
 - **Cross-process safety** — All writes use an atomic temp-file rename. Only the settings store adds the `gofrs/flock` advisory lock (`WithLock`); its `.lock` file stays in the config dir. The project store does not lock: its files live in the user's repository, and a `.lock` file next to them would have to be committed or gitignored. Concurrent writes to one project file are last-writer-wins.

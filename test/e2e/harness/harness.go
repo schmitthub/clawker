@@ -162,6 +162,10 @@ func (h *Harness) NewIsolatedFS(opts *FSOptions) *SetupResult {
 
 	env := testenv.New(h.T)
 
+	// Global images go under a test name, so a build in a test does not
+	// replace the clawker:<tag> images of the host.
+	h.T.Setenv(consts.EnvGlobalImageName, consts.NamePrefix+"-e2e")
+
 	// testenv points DOCKER_CONFIG at an empty directory, so the docker CLI
 	// does not find the plugins under the user's ~/.docker. Docker Desktop
 	// installs `docker compose` only there. Link the plugin directory into

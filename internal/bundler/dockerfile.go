@@ -290,6 +290,11 @@ type ProjectGenerator struct {
 	// docker Builder — bundler never derives project names itself.
 	// Required by GenerateHarness.
 	BaseImageRef string
+	// NoProjectContext marks a global image build: the image takes no file
+	// from the project directory. Copy instructions are not rendered or
+	// hashed, the base build context holds only the rendered Dockerfile, and
+	// GetBuildContext returns "". Set by the docker Builder.
+	NoProjectContext bool
 
 	bundle *Bundle // lazily loaded via harnessBundle()
 
@@ -603,8 +608,12 @@ func (g *ProjectGenerator) WriteHarnessBuildContextToDir(dir string, dockerfile 
 }
 
 // GetBuildContext returns the build context path (the project root — the
-// base image's build context, home of copy-instruction srcs).
+// base image's build context, home of copy-instruction srcs), or "" for a
+// global image build (NoProjectContext).
 func (g *ProjectGenerator) GetBuildContext() string {
+	if g.NoProjectContext {
+		return ""
+	}
 	return g.workDir
 }
 
@@ -685,8 +694,19 @@ func (g *ProjectGenerator) buildContext() (*DockerfileContext, error) {
 	// Populate Instructions if present (structural only — Copy, Args, RUN)
 	if build.Instructions != nil {
 		inst := build.Instructions
+		copies := inst.Copy
+		if g.NoProjectContext && len(copies) > 0 {
+			srcs := make([]string, 0, len(copies))
+			for _, c := range copies {
+				srcs = append(srcs, c.Src)
+			}
+			g.provenance = append(g.provenance, fmt.Sprintf(
+				"skipped build.instructions.copy (%s): a global image takes no files from the project directory",
+				strings.Join(srcs, ", ")))
+			copies = nil
+		}
 		tctx.Instructions = &DockerfileInstructions{
-			Copy:    convertCopyInstructions(inst.Copy),
+			Copy:    convertCopyInstructions(copies),
 			Args:    convertArgInstructions(inst.Args),
 			UserRun: inst.UserRun,
 			RootRun: inst.RootRun,
@@ -884,8 +904,10 @@ func (g *ProjectGenerator) GenerateBaseBuildContext(dockerfile []byte) (io.Reade
 	buf := new(bytes.Buffer)
 	tw := tar.NewWriter(buf)
 
-	if err := tarDirInto(tw, g.GetBuildContext()); err != nil {
-		return nil, err
+	if !g.NoProjectContext {
+		if err := tarDirInto(tw, g.GetBuildContext()); err != nil {
+			return nil, err
+		}
 	}
 
 	// Added after the directory walk so this entry wins should the project

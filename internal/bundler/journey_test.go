@@ -63,6 +63,7 @@ func journeyConfig(t *testing.T, projectRoot, url, ref string) *configmocks.Conf
 		"bundles:\n  - url: " + url + "\n    ref: " + ref + "\n"
 	cfg := configmocks.NewFromString(projectYAML, journeySettingsYAML())
 	cfg.ProjectRootFunc = func() string { return projectRoot }
+	cfg.ScopeFunc = func() config.Scope { return config.ScopeProject }
 	return cfg
 }
 

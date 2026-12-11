@@ -8,7 +8,7 @@
 ## Resolution
 
 - Components occupy convention directories: harnesses, stacks, and monitoring. Directory names identify components.
-- Bare names resolve in this order: user loose component, project loose component, embedded component.
+- Bare names resolve in this order: user loose component, project loose component, embedded component. In a global-scope project (`Config.Scope()`, no config file of its own) the project loose tier is ignored.
 - Qualified names identify a namespace, bundle, and component. Resolution requires the declared installed or in-place source.
 - An installed source is addressed by its declared value, including ref/SHA/subdirectory. A changed source value addresses a different cache entry.
 - Cache reachability depends on declarations from registered projects. Do not replace declaration-based collection with age-only eviction.

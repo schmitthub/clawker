@@ -94,6 +94,7 @@ func projectConfig(
 	projectYAML := "monitor:\n  extensions: [" + strings.Join(extensions, ", ") + "]\n"
 	cfg := configmocks.NewFromString(projectYAML, settingsYAML)
 	cfg.ProjectRootFunc = func() string { return projectDir }
+	cfg.ScopeFunc = func() config.Scope { return config.ScopeProject }
 	return cfg
 }
 

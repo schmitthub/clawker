@@ -65,6 +65,12 @@ type Config interface {
 	// path entries) resolve against.
 	ProjectRoot() string
 
+	// Scope reports which files supply the project configuration:
+	// ScopeProject when a config file under ProjectRoot is loaded, else
+	// ScopeGlobal. A global-scope project takes nothing from its directory
+	// for images or component resolution.
+	Scope() Scope
+
 	// --- project (clawker.yaml) accessors ---
 
 	// ProjectName returns the `name` override for the directory-derived
@@ -232,6 +238,9 @@ type newConfigOptions struct {
 	projectYAML  string
 	settingsYAML string
 	projectRoot  string
+	// worktree is true when cwd is in a worktree of the project: projectRoot
+	// is then not an ancestor of cwd.
+	worktree bool
 }
 
 // NewConfig loads all clawker configuration files into a Config.
@@ -252,8 +261,14 @@ func NewConfig(opts ...NewConfigOption) (Config, error) {
 	} else {
 		projectOpts = append(projectOpts, storage.WithDefaultsFromStruct[Project]())
 	}
+	if options.worktree {
+		// cwd is not below the project root, so there is no walk-up. The
+		// project files of the root itself apply, as for a command at the root.
+		projectOpts = append(projectOpts, storage.WithDirs(options.projectRoot))
+	} else {
+		projectOpts = append(projectOpts, storage.WithWalkUp(options.projectRoot))
+	}
 	projectOpts = append(projectOpts,
-		storage.WithWalkUp(options.projectRoot),
 		storage.WithConfigDir(),
 		storage.WithDotDefault(),
 		storage.WithMigrations(ProjectMigrations()...),
@@ -311,6 +326,85 @@ func WithDefaultSettingsYAML(yaml string) NewConfigOption {
 	}
 }
 
+// ErrNoConfigFound is returned by RequireConfigFile when neither a project
+// config file nor the user-level config file exists.
+var ErrNoConfigFound = errors.New("no clawker configuration found")
+
+// RequireConfigFile returns ErrNoConfigFound when no file supplies cfg's
+// project configuration: no project file under the root and no user-level
+// file in the config dir. The root command calls it for commands that need
+// a project; NewConfig itself loads without a file, so setup and host-level
+// commands (init, settings) keep working.
+func RequireConfigFile(cfg Config) error {
+	if hasFileLayer(cfg.ProjectStore().Layers()) {
+		return nil
+	}
+	userPath, err := consts.UserProjectConfigFilePath()
+	if err != nil {
+		return fmt.Errorf("config: resolving user-level config path: %w", err)
+	}
+	return fmt.Errorf("config: %w: no %s under %s and no user-level %s",
+		ErrNoConfigFound, consts.ProjectConfigFile, cfg.ProjectRoot(), userPath)
+}
+
+// UserConfigFile returns the path of the loaded user-level project config
+// file (clawker.yaml or clawker.yml in the config dir), or "" when the loader
+// found none.
+func UserConfigFile(cfg Config) string {
+	dir := filepath.Clean(consts.ConfigDir())
+	for _, l := range cfg.ProjectStore().Layers() {
+		if l.Filename == consts.ProjectConfigFile && filepath.Dir(l.Path) == dir {
+			return l.Path
+		}
+	}
+	return ""
+}
+
+// Scope tells which files supplied a loaded project configuration.
+type Scope string
+
+const (
+	// ScopeProject: a config file under the project root is loaded.
+	ScopeProject Scope = "project"
+	// ScopeGlobal: only the user-level file in the config dir is loaded (or
+	// no file at all: daemons, setup commands and in-memory test doubles).
+	ScopeGlobal Scope = "global"
+)
+
+// Scope reports whether the config carries a project config layer under its
+// project root. Global-scope projects share the global agent image.
+func (c *configImpl) Scope() Scope {
+	if c.projectRoot == "" {
+		return ScopeGlobal
+	}
+	sep := string(filepath.Separator)
+	// The root "/" already ends with the separator.
+	prefix := strings.TrimSuffix(filepath.Clean(c.projectRoot), sep) + sep
+	configDir := filepath.Clean(consts.ConfigDir())
+	for _, l := range c.ProjectStore().Layers() {
+		// The user-level file is not a project file, also when the config
+		// dir is below the project root (a project at $HOME).
+		if filepath.Dir(l.Path) == configDir {
+			continue
+		}
+		if strings.HasPrefix(l.Path, prefix) {
+			return ScopeProject
+		}
+	}
+	return ScopeGlobal
+}
+
+// hasFileLayer reports whether any layer is backed by a file (the defaults
+// layer has an empty path).
+func hasFileLayer(layers []storage.LayerInfo) bool {
+	for _, l := range layers {
+		if l.Path != "" {
+			return true
+		}
+	}
+	return false
+}
+
 // WithProjectRoot bounds project-config walk-up discovery at the project root:
 // the store walks from CWD up to root (inclusive). The caller resolves the root
 // (e.g. via project.Registry.ResolveRoot) and passes it in; config does not
@@ -320,6 +414,19 @@ func WithDefaultSettingsYAML(yaml string) NewConfigOption {
 func WithProjectRoot(root string) NewConfigOption {
 	return func(o *newConfigOptions) {
 		o.projectRoot = root
+	}
+}
+
+// WithWorktreeOf is for a cwd in a worktree of the project at root (the
+// worktree directory is not below root). The project files of root apply, as
+// they do for a `--worktree` container that is started at root: there is no
+// walk-up, and the files in the worktree checkout are not read. root is also
+// the result of Config.ProjectRoot. The caller gets root from
+// project.MainRoot.
+func WithWorktreeOf(root string) NewConfigOption {
+	return func(o *newConfigOptions) {
+		o.projectRoot = root
+		o.worktree = true
 	}
 }
 

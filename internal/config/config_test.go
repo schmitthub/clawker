@@ -795,3 +795,61 @@ func TestProjectInit_WritesOnlyWhatItSet(t *testing.T) {
 	assert.Equal(t, "vim", agent.Visual,
 		"the user-level value survives — not overridden by an empty string")
 }
+
+func TestNewConfig_configFloor(t *testing.T) {
+	t.Run("no project file and no user file loads and fails the file requirement", func(t *testing.T) {
+		e := newProjectEnv(t)
+		cfg := e.load(t)
+		err := RequireConfigFile(cfg)
+		require.ErrorIs(t, err, ErrNoConfigFound)
+		require.Contains(t, err.Error(), e.userPath())
+		require.Empty(t, UserConfigFile(cfg))
+	})
+
+	t.Run("user file alone gives global scope", func(t *testing.T) {
+		e := newProjectEnv(t)
+		e.writeUser(t, "workspace:\n  default_mode: snapshot\n")
+		cfg := e.load(t)
+		require.Equal(t, ScopeGlobal, cfg.Scope())
+		require.Equal(t, ModeSnapshot, cfg.WorkspaceDefaultMode())
+		require.NoError(t, RequireConfigFile(cfg))
+		require.Equal(t, e.userPath(), UserConfigFile(cfg))
+	})
+
+	t.Run("project file gives project scope", func(t *testing.T) {
+		e := newProjectEnv(t)
+		e.writeUser(t, "workspace:\n  default_mode: snapshot\n")
+		e.writeProject(t, "workspace:\n  default_mode: bind\n")
+		cfg := e.load(t)
+		require.Equal(t, ScopeProject, cfg.Scope())
+		require.Equal(t, ModeBind, cfg.WorkspaceDefaultMode())
+		require.NoError(t, RequireConfigFile(cfg))
+		require.Equal(t, e.userPath(), UserConfigFile(cfg))
+	})
+
+	t.Run("config dir below the project root stays global scope", func(t *testing.T) {
+		e := newProjectEnv(t)
+		e.writeUser(t, "workspace:\n  default_mode: snapshot\n")
+		// The root is the parent of the config dir, as for a project at $HOME.
+		cfg, err := NewConfig(WithProjectRoot(filepath.Dir(e.configDir)))
+		require.NoError(t, err)
+		require.Equal(t, ScopeGlobal, cfg.Scope())
+	})
+
+	t.Run("project root at the filesystem root gives project scope", func(t *testing.T) {
+		e := newProjectEnv(t)
+		e.writeProject(t, "workspace:\n  default_mode: bind\n")
+		// The root "/" already ends with the separator: the prefix must not
+		// become "//", which matches no layer path.
+		cfg, err := NewConfig(WithProjectRoot(string(filepath.Separator)))
+		require.NoError(t, err)
+		require.Equal(t, ScopeProject, cfg.Scope())
+	})
+
+	t.Run("no anchor skips the floor", func(t *testing.T) {
+		newProjectEnv(t)
+		cfg, err := NewConfig()
+		require.NoError(t, err)
+		require.Equal(t, ScopeGlobal, cfg.Scope())
+	})
+}

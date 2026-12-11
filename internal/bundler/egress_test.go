@@ -141,6 +141,7 @@ egress:
 
 	cfg := configmocks.NewFromString("", "")
 	cfg.ProjectRootFunc = func() string { return root }
+	cfg.ScopeFunc = func() config.Scope { return config.ScopeProject }
 
 	rules, err := bundler.EgressRules(cfg, "codex")
 	require.NoError(t, err)

@@ -1,6 +1,8 @@
 package e2e_test
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,9 +12,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/schmitthub/clawker/internal/config"
+	"github.com/schmitthub/clawker/internal/consts"
 	"github.com/schmitthub/clawker/internal/docker"
 	"github.com/schmitthub/clawker/internal/git"
 	"github.com/schmitthub/clawker/internal/project"
+	"github.com/schmitthub/clawker/internal/workspace"
 	"github.com/schmitthub/clawker/test/e2e/harness"
 )
 
@@ -107,4 +111,53 @@ func TestWorktreeGitAccess_E2E(t *testing.T) {
 	hostConfig, err := os.ReadFile(filepath.Join(setup.ProjectDir, ".git", "config"))
 	require.NoError(t, err)
 	assert.Contains(t, string(hostConfig), "e2eprobe")
+
+	// A command from inside the worktree on the host passes the project
+	// gate and sees the project of the worktree.
+	reg, err := project.NewRegistry()
+	require.NoError(t, err)
+	entries, err := reg.Projects()
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	wtPath := entries[0].Worktrees["e2e/probe"].Path
+	require.DirExists(t, wtPath)
+	setup.Chdir(t, wtPath)
+	listRes := h.Run("container", "list")
+	require.NoError(t, listRes.Err, "container list in the worktree failed\nstdout: %s\nstderr: %s",
+		listRes.Stdout, listRes.Stderr)
+	assert.Contains(t, listRes.Stdout, "wtprobe")
+
+	// A container started from inside the worktree, without --worktree, uses
+	// the worktree as its workspace and has a Git repository that works.
+	suffix := make([]byte, 4)
+	_, err = rand.Read(suffix)
+	require.NoError(t, err)
+	inside := "wtinside-" + hex.EncodeToString(suffix)
+	inRes := h.Run("container", "run", "--detach", "--agent", inside, "@", "sleep", "infinity")
+	require.NoError(t, inRes.Err, "container run in the worktree failed\nstdout: %s\nstderr: %s",
+		inRes.Stdout, inRes.Stderr)
+	t.Cleanup(func() {
+		if res := h.Run("container", "stop", "--agent", inside); res.Err != nil {
+			t.Logf("cleanup: container stop failed: %v\nstdout: %s\nstderr: %s",
+				res.Err, res.Stdout, res.Stderr)
+		}
+	})
+	insideRes := h.ExecInContainer(inside, "sh", "-c",
+		"pwd && git rev-parse --abbrev-ref HEAD && git status --porcelain")
+	require.NoError(t, insideRes.Err, "Git in a container started in the worktree must work\nstdout: %s\nstderr: %s",
+		insideRes.Stdout, insideRes.Stderr)
+	assert.Contains(t, insideRes.Stdout, wtPath)
+	assert.Contains(t, insideRes.Stdout, "e2e/probe")
+
+	// Snapshot mode is rejected in a worktree, with or without --worktree.
+	snapRes := h.Run("container", "run", "--detach", "--agent", inside+"-snap", "--mode", "snapshot",
+		"@", "sleep", "infinity")
+	require.Error(t, snapRes.Err, "snapshot mode in a worktree must be rejected\nstdout: %s", snapRes.Stdout)
+	require.ErrorIs(t, snapRes.Err, workspace.ErrWorktreeSnapshot)
+
+	// init does not write a config file into the worktree.
+	initWtRes := h.Run("project", "init", "--yes", "--preset", "Bare")
+	require.Error(t, initWtRes.Err, "init in a worktree must be rejected\nstdout: %s", initWtRes.Stdout)
+	assert.Contains(t, initWtRes.Err.Error(), "worktree")
+	require.NoFileExists(t, filepath.Join(wtPath, "."+consts.ProjectConfigFile))
 }

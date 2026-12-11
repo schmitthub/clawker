@@ -68,7 +68,15 @@ func WithConfig() Option {
 		if err != nil && !errors.Is(err, project.ErrNotInProject) {
 			t.Fatalf("testenv: resolving project root: %v", err)
 		}
-		cfg, err := config.NewConfig(config.WithProjectRoot(root))
+		mainRoot, err := project.MainRoot(e.Registry(t), root)
+		if err != nil {
+			t.Fatalf("testenv: resolving main project root: %v", err)
+		}
+		rootOpt := config.WithProjectRoot(root)
+		if mainRoot != root {
+			rootOpt = config.WithWorktreeOf(mainRoot)
+		}
+		cfg, err := config.NewConfig(rootOpt)
 		if err != nil {
 			t.Fatalf("testenv: creating config: %v", err)
 		}

@@ -271,7 +271,7 @@ Untagged slices default to overwrite at runtime (safe fallback). A reflection te
 
 **SettingsFile:** Loaded separately, not merged with ConfigFile.
 
-**Env var overrides:** Removed. The old Viper-based `CLAWKER_*` env var binding has been eliminated. Env vars only affect directory resolution (`CLAWKER_CONFIG_DIR`, `CLAWKER_DATA_DIR`, `CLAWKER_STATE_DIR`).
+**Env var overrides:** Removed. The old Viper-based `CLAWKER_*` env var binding has been eliminated. Env vars only affect directory resolution (`CLAWKER_CONFIG_DIR`, `CLAWKER_DATA_DIR`, `CLAWKER_STATE_DIR`) and the repository name of the global images (`CLAWKER_GLOBAL_IMAGE_NAME`, default `clawker`).
 
 #### Migrations
 

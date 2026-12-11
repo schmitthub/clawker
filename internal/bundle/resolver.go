@@ -57,10 +57,12 @@ func (r *Resolver) userBase() string {
 }
 
 // projectBase is the project-tier loose convention-dir base
-// (<project-root>/.clawker), or "" when no project root is anchored.
+// (<project-root>/.clawker), or "" when no project root is anchored or the
+// project is global-scope (no config file of its own): such a project
+// resolves user-level and floor components only.
 func (r *Resolver) projectBase() string {
 	root := r.cfg.ProjectRoot()
-	if root == "" {
+	if root == "" || r.cfg.Scope() == config.ScopeGlobal {
 		return ""
 	}
 	return filepath.Join(root, consts.DotClawkerDir)

@@ -51,6 +51,7 @@ name IS the component name. There is NO bare-manifest-at-root special case.
 
 ## Resolution semantics
 
+- **Global scope**: A global-scope project (no config file of its own, `cfg.Scope() == config.ScopeGlobal`) takes nothing from its directory: the project loose tier is not resolved or listed.
 - **Bare** resolves user loose > project loose > floor, stopping at the first
   hit — it NEVER scans the bundle set, so a broken bundle declaration cannot
   block a floor-only build (C3/C4 shadowing).

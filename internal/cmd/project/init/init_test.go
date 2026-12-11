@@ -2,6 +2,7 @@ package init
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -774,4 +775,46 @@ func TestCustomizeOverrides_HarnessSelect(t *testing.T) {
 	assert.Equal(t, storeui.KindSelect, *harness.Kind)
 	assert.Equal(t, bundler.KnownHarnessNames(cfg), harness.Options)
 	assert.NotEmpty(t, harness.Options, "harness select would render optionless")
+}
+
+// init in a recorded worktree is rejected before a file is written: commands
+// in a worktree read the project files of the main root, so a config file in
+// the worktree would have no effect.
+func TestRun_RejectsWorktree(t *testing.T) {
+	wd := chdirTemp(t)
+	sub := filepath.Join(wd, "pkg")
+	require.NoError(t, os.MkdirAll(sub, 0o755))
+
+	tio, _, out, errOut := iostreams.Test()
+	cfg := configmocks.NewIsolatedTestConfig(t)
+	mainRoot := t.TempDir()
+	proj := projectmocks.NewMockProject("demo", mainRoot)
+	proj.RecordFunc = func() (project.ProjectRecord, error) {
+		var record project.ProjectRecord
+		record.Name = "demo"
+		record.Root = mainRoot
+		record.Worktrees = map[string]project.WorktreeRecord{"feat": {Path: wd, Branch: "feat"}}
+		return record, nil
+	}
+	mockPM := projectmocks.NewMockProjectManager()
+	mockPM.CurrentProjectFunc = func(context.Context) (project.Project, error) { return proj, nil }
+	mockPM.RegisterFunc = func(context.Context, string, string) (project.Project, error) {
+		return nil, errors.New("Register must not be called in a worktree")
+	}
+
+	for _, dir := range []string{wd, sub} {
+		t.Chdir(dir)
+		opts := new(ProjectInitOptions)
+		opts.IOStreams = tio
+		opts.Config = func() (config.Config, error) { return cfg, nil }
+		opts.Logger = func() (*logger.Logger, error) { return logger.Nop(), nil }
+		opts.ProjectManager = func() (project.ProjectManager, error) { return mockPM, nil }
+		opts.Yes = true
+
+		err := Run(context.Background(), opts)
+		require.Error(t, err, "stdout: %s\nstderr: %s", out.String(), errOut.String())
+		require.Contains(t, err.Error(), `worktree "feat" of project "demo"`)
+		require.NoFileExists(t, filepath.Join(dir, "."+cfg.ProjectConfigFileName()))
+	}
+	require.Empty(t, mockPM.RegisterCalls())
 }

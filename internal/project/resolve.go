@@ -83,6 +83,17 @@ func (r *registryImpl) ResolveRoot(cwd string) (string, error) {
 		return "", err
 	}
 
+	// A recorded worktree is part of its project, but its directory is not
+	// below the project root. For a cwd inside it, the worktree directory is
+	// the root.
+	for _, p := range entries {
+		for _, wt := range p.Worktrees {
+			var asRoot ProjectEntry
+			asRoot.Root = wt.Path
+			entries = append(entries, asRoot)
+		}
+	}
+
 	bestMatch, bestRel, found := deepestAncestorRoot(entries, resolveRootPath(cwd))
 	if !found {
 		return "", ErrNotInProject
@@ -123,4 +134,42 @@ func (r *registryImpl) CurrentRoot() (string, error) {
 		return "", fmt.Errorf("project: getting current working directory: %w", err)
 	}
 	return r.ResolveRoot(cwd)
+}
+
+// indexOfWorktree returns the index of the entry that records a worktree at
+// path, or -1.
+func indexOfWorktree(entries []ProjectEntry, path string) int {
+	resolved := resolveRootPath(path)
+	for i, entry := range entries {
+		for _, wt := range entry.Worktrees {
+			if strings.TrimSpace(wt.Path) != "" && resolveRootPath(wt.Path) == resolved {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+// MainRoot returns the root of the project that owns checkout. checkout is a
+// result of ResolveRoot: a registered root, or the directory of a recorded
+// worktree. A registered root is returned as given. For a worktree, the
+// result is the root of its project: the project files (clawker.yaml, the
+// ignore file, the .git directory) are there, not in the worktree. A
+// directory that is a registered root and also a recorded worktree is a root.
+// An empty or unknown checkout is returned as given.
+func MainRoot(reg Registry, checkout string) (string, error) {
+	if checkout == "" {
+		return "", nil
+	}
+	entries, err := reg.Projects()
+	if err != nil {
+		return "", fmt.Errorf("reading project registry: %w", err)
+	}
+	if indexOfRoot(entries, checkout) >= 0 {
+		return checkout, nil
+	}
+	if i := indexOfWorktree(entries, checkout); i >= 0 {
+		return entries[i].Root, nil
+	}
+	return checkout, nil
 }

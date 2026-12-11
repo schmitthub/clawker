@@ -223,3 +223,5 @@ Clawker follows the [XDG Base Directory Specification](https://specifications.fr
 | State | `$XDG_STATE_HOME/clawker` | Log files, PID files, update cache |
 
 These follow the XDG base directories, which themselves default to `~/.config`, `~/.local/share`, and `~/.local/state` when the `XDG_*_HOME` vars are unset — so on a typical machine the directories land at `~/.config/clawker`, `~/.local/share/clawker`, and `~/.local/state/clawker`. To point clawker somewhere else without touching your XDG vars, set `CLAWKER_CONFIG_DIR`, `CLAWKER_DATA_DIR`, or `CLAWKER_STATE_DIR` — each takes precedence over its `XDG_*_HOME` counterpart. (On Windows, `%AppData%` / `%LOCALAPPDATA%` stand in for the unset XDG defaults.)
+
+A project without its own config file builds the shared images `clawker:<tag>`. To keep two clawker environments apart on one Docker daemon, set `CLAWKER_GLOBAL_IMAGE_NAME` in one of them: its shared images then use that name instead of `clawker`.

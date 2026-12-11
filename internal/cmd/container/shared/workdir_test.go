@@ -250,3 +250,28 @@ func TestResolveWorkDir_UnhealthyStatuses(t *testing.T) {
 		})
 	}
 }
+
+// A recorded worktree gives its main repository root, which the workspace
+// setup mounts for Git. A registered root and an empty checkout give "".
+func TestWorktreeMainRoot(t *testing.T) {
+	env := testenv.New(t)
+	root, wt := t.TempDir(), t.TempDir()
+	env.WriteYAML(t, testenv.ProjectRegistry, "", fmt.Sprintf(
+		"projects:\n  - name: demo\n    root: %s\n    worktrees:\n      feat:\n        path: %s\n",
+		root, wt,
+	))
+
+	for _, tc := range []struct {
+		name, checkout, want string
+	}{
+		{name: "worktree", checkout: wt, want: root},
+		{name: "registered root", checkout: root, want: ""},
+		{name: "no project", checkout: "", want: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, mainErr := worktreeMainRoot(project.NewRegistry, tc.checkout)
+			require.NoError(t, mainErr)
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
