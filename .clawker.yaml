@@ -323,6 +323,8 @@ security:
           - action: allow
             path: ~/astral-sh/python-build-standalone/releases/download/[0-9]+/cpython-[^/]+\.tar\.gz
           - action: allow
+            path: ~/astral-sh/uv/releases/download/[0-9.]+/uv-[^/]+\.tar\.gz(\.sha256)?
+          - action: allow
             path: /mintlify/
           - action: allow
             path: /cloudflare/

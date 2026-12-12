@@ -36,9 +36,19 @@ name: CodeQL
 # language with no changed source file since the commit before the push
 # re-uploads that commit's analysis from main. The weekly schedule
 # analyzes every language for real.
+#
+# A merge group (the merge queue of main) does no analysis and no upload.
+# The `Analyze (<lang>)` jobs are required checks, so they must run and
+# report there. Code scanning does not gate a merge group (the ruleset's
+# code-scanning rule does not apply to merge groups, and the `CodeQL`
+# results check is never reported on one: github/codeql-action#1537). The
+# pull request run is the gate, and the push run that follows gives main
+# its analysis when the group lands. ci.yml reports the required `CodeQL`
+# results check on a merge group commit (its `code-scanning-status` job).
 on:
   pull_request:
     branches: [main]
+  merge_group:
   push:
     branches: [main]
   schedule:
@@ -68,7 +78,7 @@ jobs:
   # against the new head.
   changes:
     name: Detect
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && github.event_name != 'merge_group'
     uses: ./.github/workflows/detect.yml
     permissions:
       contents: read
@@ -77,7 +87,8 @@ jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
     needs: changes
-    # `changes` is skipped on schedule; this job must still run.
+    # `changes` is skipped on schedule and on a merge group; this job must
+    # still run.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     # Room for the reuse wait (WAIT_MINUTES), upload retries, and a full
@@ -149,8 +160,12 @@ jobs:
       # retried on the same schedule. When either limit is hit it analyzes
       # for real, so a stuck or failed layer below costs time, never a
       # wrong result.
+      #
+      # Not on a merge group: with this step skipped, every step below is
+      # skipped too, and the job reports success.
       - name: Plan CodeQL run
         id: plan
+        if: github.event_name != 'merge_group'
         env:
           GH_TOKEN: ${{ github.token }}
           GATE: ${{ fromJSON(needs.changes.outputs.languages || '{}')[matrix.language] }}

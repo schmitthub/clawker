@@ -86,7 +86,8 @@ check "codeql.yml runs every language"     '.codeql=["files"] | .workflows=["act
 check "ci.yml runs every job"              '.ci=["files"] | .workflows=["actions"]' "$all_heavy,dependency_review,plugin" actions
 check "README only"                        '.'                      ''                                    ''
 check "a detect step with no output"       '.cli=null'              unit,lint,docs,licenses,osv_scanner   "$all_langs"
-check "push to main"                       skip                     "$all_heavy"                          - push
+check "push to main runs no heavy job"     skip                     ''                                    - push
+check "merge group runs every heavy job"   skip                     "$all_heavy"                          - merge_group
 check "no detect output on a pull request" skip                     "$all_heavy,dependency_review,plugin" -
 check "stack top layer runs every heavy job" '.scripts=["python"]'  "$all_heavy"                          python pull_request '{"position":3,"size":3,"base":{"ref":"main"}}' layer2
 check "stack layer still gates the cheap jobs" '.plugin=["files"]'  "$all_heavy,plugin"                   ''     pull_request '{"position":3,"size":3,"base":{"ref":"main"}}' layer2
