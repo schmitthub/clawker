@@ -36,9 +36,16 @@ name: CodeQL
 # language with no changed source file since the commit before the push
 # re-uploads that commit's analysis from main. The weekly schedule
 # analyzes every language for real.
+#
+# A merge group (the merge queue of main) uses the same rule against its
+# base commit. When that is the head of main, a language the group does
+# not change re-uploads main's analysis. When it is the queue entry before
+# this one, main has no analysis of it yet, so after a short wait the
+# language is analyzed for real.
 on:
   pull_request:
     branches: [main]
+  merge_group:
   push:
     branches: [main]
   schedule:
@@ -156,18 +163,20 @@ jobs:
           GATE: ${{ fromJSON(needs.changes.outputs.languages || '{}')[matrix.language] }}
           LANGUAGE: ${{ matrix.language }}
           CATEGORY: /language:${{ matrix.language }}
-          # On a push: the pushed branch and the commit before the push.
-          BASE_REF: ${{ github.event.pull_request.base.ref || github.ref_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          STACK_BASE_REF: ${{ github.event.pull_request.stack.base.ref || github.event.pull_request.base.ref || github.ref_name }}
+          # On a merge group: its base branch (`refs/heads/<name>`) and base
+          # commit. On a push: the pushed branch and the commit before the push.
+          BASE_REF: ${{ github.event.pull_request.base.ref || github.event.merge_group.base_ref || github.ref_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          STACK_BASE_REF: ${{ github.event.pull_request.stack.base.ref || github.event.pull_request.base.ref || github.event.merge_group.base_ref || github.ref_name }}
           SARIF: ${{ runner.temp }}/codeql-baseline/${{ matrix.language }}.sarif
           BASE_DELAY: 10
           MAX_DELAY: 120
           MAX_ATTEMPTS: 15
           # A push run starts only after the run of the commit before it
           # ends (the concurrency group), so its analysis is there or it
-          # was cancelled and never comes: a short wait is enough.
-          WAIT_MINUTES: ${{ github.event_name == 'push' && 3 || 20 }}
+          # was cancelled and never comes: a short wait is enough. A merge
+          # group whose base is another queue entry has none on main.
+          WAIT_MINUTES: ${{ github.event_name == 'pull_request' && 20 || 3 }}
         run: |
           set -o pipefail
           decide() { echo "mode=$1" | tee -a "$GITHUB_OUTPUT"; }
@@ -211,7 +220,7 @@ jobs:
           ref=""
           while [ -z "$ref" ]; do
             if [ "$BASE_REF" = "$STACK_BASE_REF" ]; then
-              ref="refs/heads/$BASE_REF"
+              ref="refs/heads/${BASE_REF#refs/heads/}"
             elif below=$(gh api -X GET "$repo/pulls" -f state=open -f head="${GITHUB_REPOSITORY_OWNER}:${BASE_REF}" --jq 'map(.number) | if length == 1 then .[0] else "none" end'); then
               [ "$below" != "none" ] || analyze "No single open pull request has head $BASE_REF"
               ref="refs/pull/$below/merge"

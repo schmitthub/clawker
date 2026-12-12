@@ -1,6 +1,7 @@
 name: CI
 
-# The one CI workflow, for pull requests and for pushes to main. detect.yml
+# The one CI workflow, for pull requests, merge groups (the merge queue of
+# main) and pushes to main. detect.yml
 # lists the parts of the project and says which changed; the `plan` job
 # below lists which parts each gated job reads. CodeQL stays in codeql.yml
 # (code scanning keys its results on the workflow file) and calls the same
@@ -9,6 +10,9 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
+  # The merge queue of main. Every required check of the main ruleset must
+  # report on the merge group commit, or the queue entry times out.
+  merge_group:
   push:
     branches: [main]
 
@@ -23,7 +27,13 @@ permissions:
   actions: read
 
 jobs:
-  # Pull requests only. A push to main runs every job on the whole project.
+  # Pull requests only. A merge group runs every job on the whole project:
+  # it is the test of the pull request together with main and the queue
+  # entries before it. The queue then moves main to that same commit, so a
+  # push to main does not run the heavy jobs again. It keeps what main
+  # itself must hold: the embeds cache that pull requests read (`build`)
+  # and the Semgrep and Gitleaks results that code scanning compares pull
+  # requests with.
   detect:
     name: Detect
     if: github.event_name == 'pull_request'
@@ -80,10 +90,12 @@ jobs:
         run: |
           set -euo pipefail
           echo "stack=$STACK"
-          # all: a push, or no detect output. Then: none: not in a stack,
-          # use the parts. full: the top layer or the lowest unmerged
-          # layer, force on. below: force off.
-          if [ "$EVENT" != pull_request ] || [ -z "$PARTS" ]; then
+          # push: force off. all: a merge group, or no detect output.
+          # Then: none: not in a stack, use the parts. full: the top layer
+          # or the lowest unmerged layer, force on. below: force off.
+          if [ "$EVENT" = push ]; then
+            mode=push
+          elif [ "$EVENT" != pull_request ] || [ -z "$PARTS" ]; then
             mode=all
           else
             mode=$(jq -nr --argjson s "$STACK" --arg base "$BASE" \
@@ -102,21 +114,22 @@ jobs:
           heavy() {
             case "$mode" in
               all|full) echo "$1=true" ;;
-              below) echo "$1=false" ;;
+              push|below) echo "$1=false" ;;
               *) echo "$1=$2" ;;
             esac
           }
-          # A cheap pull request job: off on a push, else its own answer.
+          # A cheap pull request job: off on a push and on a merge group
+          # (it reports as skipped), else its own answer.
           cheap() {
             case "$mode$EVENT" in
               allpull_request) echo "$1=true" ;;
-              all*) echo "$1=false" ;;
+              all*|push*) echo "$1=false" ;;
               *) echo "$1=$2" ;;
             esac
           }
           # The cheap jobs read their parts in and out of a stack.
           review='' plugin=''
-          if [ "$mode" != all ]; then
+          if [ "$mode" != all ] && [ "$mode" != push ]; then
             review=$(part build workflows)
             plugin=$(part plugin)
           fi
@@ -159,6 +172,7 @@ jobs:
     needs: plan
     if: >-
       ${{ !cancelled() && (
+        github.event_name == 'push' ||
         needs.plan.outputs.osv_scanner != 'false' ||
         needs.plan.outputs.lint != 'false' ||
         needs.plan.outputs.unit != 'false' ||
@@ -204,12 +218,12 @@ jobs:
       run_dependency_review: ${{ github.event_name == 'pull_request' && needs.plan.outputs.dependency_review != 'false' }}
       run_osv_scanner: ${{ needs.plan.outputs.osv_scanner != 'false' }}
 
-  # golangci-lint reports issues new since the merge base, so it is a pull
-  # request job. Its agent-compat job has no gate.
+  # golangci-lint reports issues new since the merge base with main, so it
+  # does not run on a push to main. Its agent-compat job has no gate.
   lint:
     name: Lint
     needs: [plan, build]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    if: ${{ !cancelled() && github.event_name != 'push' }}
     uses: ./.github/workflows/lint.yml
     permissions:
       contents: read
@@ -253,7 +267,9 @@ jobs:
   plugin:
     name: Plugin
     needs: plan
-    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    # Not on a push. On a merge group the caller must run so the required
+    # check reports; `plan` turns the job itself off.
+    if: ${{ !cancelled() && github.event_name != 'push' }}
     uses: ./.github/workflows/plugin.yml
     permissions:
       contents: read

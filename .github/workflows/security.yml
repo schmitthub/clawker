@@ -35,7 +35,7 @@ jobs:
         with:
           tools: uv python semgrep
 
-      # PRs: incremental scan (only new findings since base branch)
+      # PRs and merge groups: incremental scan (only new findings since the base)
       # Push to main: full scan (no baseline)
       - name: Semgrep
         run: |
@@ -47,7 +47,7 @@ jobs:
             semgrep scan --sarif --output semgrep.sarif --config p/golang --config p/security-audit --config p/github-actions --config .semgrep/ --error
           fi
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
 
       - name: Upload Semgrep SARIF
         if: always() && hashFiles('semgrep.sarif') != ''
