@@ -10,6 +10,19 @@ The format follows Keep a Changelog, and clawker adheres to Semantic Versioning.
 A release spans many merged PRs and may mix change kinds — Added, Fixed,
 Changed, Removed. Each release section lists those subsections directly.
 
+## [2026.12.1] - 2026-12-12
+
+- **Added:** Clawker runs in a repository that has no clawker files. A user-level `clawker.yaml` in your config directory is enough: run `clawker project register` in the directory, and that file is the whole configuration for the project.
+  - These projects share one set of images, `clawker:<tag>`, instead of one set for each project.
+  - A shared image takes nothing from the project directory. Harnesses and stacks under `.clawker/` are not used, and `build.instructions.copy` entries are skipped with a notice.
+  - Set `CLAWKER_GLOBAL_IMAGE_NAME` to give the shared images a different name. This keeps two clawker environments apart on one Docker daemon.
+- **Added:** Commands work from inside a worktree directory. The worktree is part of its project: commands use the project name and the `clawker.yaml` of the main repository root, also when that file is not committed. `clawker run` uses the worktree as the workspace and mounts the main `.git`, as `--worktree` does.
+- **Changed:** Commands that work with containers, images, volumes, networks, worktrees, harnesses and stacks need a registered project. Outside one they stop with an error that names `clawker init` and `clawker project register`. These commands still run anywhere: `init`, `project`, `settings`, `controlplane`, `firewall`, `monitor`, `bundle`, `alias`, `plugin`, `auth`, `licenses`, `host-proxy`, `bridge`, `version`.
+- **Changed:** Snapshot mode from inside a worktree is rejected, as it is with `--worktree`: Git did not work in the snapshot copy. `clawker init` inside a worktree is rejected: the project config belongs at the main repository root.
+- **Changed:** New worktree directories get mode `0750` (was `0755`).
+- **Fixed:** `clawker worktree prune` also removes the Git metadata of a worktree whose directory is gone. Before, Git continued to report the branch as checked out, and `clawker worktree add` for that branch failed until you ran `git worktree prune`. A worktree that is locked, or that was moved with `git worktree move`, keeps its metadata.
+- **Fixed:** A failed `clawker worktree add` leaves no empty directory.
+
 ## [2026.11.1] - 2026-11-05
 
 - **Mythos hardened.** This release was assessed under Anthropic's Cyber Verification Program by Claude Mythos, running inside a clawker agent container with full source access and operator-approved live probes against egress, the host, sibling containers, the control plane, clawkerd and the telemetry relay. Every probe held and no path out of the sandbox was found. The method, every probe and its raw result are published at [docs.clawker.dev/mythos-assessment](https://docs.clawker.dev/mythos-assessment). The assessment covers one host and one run; it is evidence, not a guarantee.
