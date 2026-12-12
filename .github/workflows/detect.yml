@@ -55,8 +55,7 @@ jobs:
       # request API. In a stack that is the layer's own diff against the
       # layer below. A push (codeql.yml) has no such API: the detect steps
       # run git diff from the commit before the push to the new head, and
-      # git needs the checkout. A merge group (codeql.yml) is the same, from
-      # the base commit of the merge group to its head.
+      # git needs the checkout.
       #
       # `some-with-excludes` on every step: the default `some` compiles each
       # `!glob` as a negation that matches every other path.
