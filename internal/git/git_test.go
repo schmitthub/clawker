@@ -1781,3 +1781,21 @@ func TestSetupWorktree_RemovesUnreadableNewDirectory(t *testing.T) {
 	assert.Contains(t, err.Error(), "reading worktree directory")
 	assertNoWorktreeDirs(t, provider)
 }
+
+// TestWorktreeCheckoutDir_RejectsNonRegularGitdir checks that the gitdir
+// pointer is read only when it is a regular file. An agent container can
+// write the git metadata; a named pipe there would block the host CLI.
+func TestWorktreeCheckoutDir_RejectsNonRegularGitdir(t *testing.T) {
+	_, repoDir := newTestRepoOnDisk(t)
+	mgr, err := NewGitManager(repoDir)
+	require.NoError(t, err)
+
+	metadataDir := filepath.Join(repoDir, ".git", "worktrees", "wt")
+	require.NoError(t, os.MkdirAll(metadataDir, 0o755))
+	target := filepath.Join(t.TempDir(), "pointer")
+	require.NoError(t, os.WriteFile(target, []byte("/somewhere/.git\n"), 0o644))
+	require.NoError(t, os.Symlink(target, filepath.Join(metadataDir, "gitdir")))
+
+	_, err = mgr.WorktreeCheckoutDir("wt")
+	require.ErrorIs(t, err, ErrGitdirNotRegularFile)
+}

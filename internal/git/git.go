@@ -60,7 +60,14 @@ var (
 	// another linked worktree). Native `git worktree add` refuses this; go-git's
 	// experimental worktree package does not, so SetupWorktree enforces it.
 	ErrBranchAlreadyCheckedOut = errors.New("branch is already checked out in another worktree")
+
+	// ErrGitdirNotRegularFile is returned when the gitdir pointer of a
+	// worktree is not a small regular file.
+	ErrGitdirNotRegularFile = errors.New("worktree gitdir pointer is not a small regular file")
 )
+
+// maxGitdirPointerSize is the largest gitdir pointer that is read: one path.
+const maxGitdirPointerSize = 8192
 
 // GitManager is the top-level facade for git operations.
 // It owns the repository handle and provides access to domain-specific sub-managers.
@@ -620,7 +627,20 @@ func (g *GitManager) WorktreeCheckoutDir(slug string) (string, error) {
 		return "", nil // in-memory repo, no gitdir file
 	}
 	metadataDir := filepath.Join(gitDir, "worktrees", slug)
-	data, err := os.ReadFile(filepath.Join(metadataDir, "gitdir"))
+	pointer := filepath.Join(metadataDir, "gitdir")
+	// An agent container can write the git metadata. The pointer is read only
+	// when it is a small regular file: a named pipe would block the read.
+	info, err := os.Lstat(pointer)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("reading gitdir of worktree %q: %w", slug, err)
+	}
+	if !info.Mode().IsRegular() || info.Size() > maxGitdirPointerSize {
+		return "", fmt.Errorf("worktree %q: %w", slug, ErrGitdirNotRegularFile)
+	}
+	data, err := os.ReadFile(pointer)
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
 	}
