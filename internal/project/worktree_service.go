@@ -187,7 +187,13 @@ func (s *worktreeService) unregisterPrunable(
 	result *PruneStaleResult,
 ) {
 	for _, name := range result.Prunable {
-		if err := removeOrphanedGitMetadata(manager, wtMgr, worktrees[name].Path); err != nil {
+		err := removeOrphanedGitMetadata(manager, wtMgr, worktrees[name].Path)
+		if errors.Is(err, errWorktreeLockedBeforeRemoval) {
+			// Locked after classification: skipped, as other locked entries.
+			result.Locked = append(result.Locked, name)
+			continue
+		}
+		if err != nil {
 			result.Failed[name] = err
 			continue
 		}
@@ -198,6 +204,10 @@ func (s *worktreeService) unregisterPrunable(
 		result.Removed = append(result.Removed, name)
 	}
 }
+
+// errWorktreeLockedBeforeRemoval reports that a prunable worktree got a lock
+// after its classification. Its metadata and registry entry stay.
+var errWorktreeLockedBeforeRemoval = errors.New("project: worktree was locked before its metadata removal")
 
 // removeOrphanedGitMetadata removes the git metadata of a worktree whose
 // directory is gone, as `git worktree prune` does. Without this, git continues
@@ -236,6 +246,17 @@ func removeOrphanedGitMetadata(manager *git.GitManager, wtMgr *git.WorktreeManag
 	// deleted it, the metadata stays; `git worktree prune` removes it.
 	if checkoutDir != "" && filepath.Clean(checkoutDir) != filepath.Clean(path) {
 		return nil
+	}
+
+	// The lock was checked when the entry was classified. Check it again
+	// immediately before the removal: `git worktree lock` can run between the
+	// two steps, and the removal in go-git does not look at the lock.
+	locked, err := manager.IsWorktreeLocked(wtName)
+	if err != nil {
+		return fmt.Errorf("checking worktree lock: %w", err)
+	}
+	if locked {
+		return errWorktreeLockedBeforeRemoval
 	}
 
 	if err = wtMgr.Remove(wtName); err != nil {
