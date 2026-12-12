@@ -196,16 +196,24 @@ func (g *GitManager) SetupWorktree(dirs WorktreeDirProvider, branch, base string
 	}
 
 	// Get or create caller-managed worktree directory
-	wtPath, err := dirs.GetOrCreateWorktreeDir(branch)
+	wtPath, created, err := dirs.GetOrCreateWorktreeDir(branch)
 	if err != nil {
 		return "", fmt.Errorf("creating worktree directory: %w", err)
 	}
 
-	// A directory that cannot be read is not removed: it is not known to be
-	// empty, and it can be an existing worktree with work of the user.
 	entries, err := os.ReadDir(wtPath)
 	if err != nil {
-		return "", fmt.Errorf("reading worktree directory: %w", err)
+		err = fmt.Errorf("reading worktree directory: %w", err)
+		// A directory that this call made is empty and is removed. A
+		// directory that existed before stays: it is not known to be empty,
+		// and it can be an existing worktree with work of the user.
+		if !created {
+			return "", err
+		}
+		if delErr := dirs.DeleteWorktreeDir(branch); delErr != nil {
+			err = errors.Join(err, fmt.Errorf("removing worktree directory: %w", delErr))
+		}
+		return "", err
 	}
 
 	if len(entries) > 0 {

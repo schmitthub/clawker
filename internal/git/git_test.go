@@ -71,18 +71,18 @@ func newFakeWorktreeDirProvider(t *testing.T) *fakeWorktreeDirProvider {
 	}
 }
 
-func (f *fakeWorktreeDirProvider) GetOrCreateWorktreeDir(name string) (string, error) {
+func (f *fakeWorktreeDirProvider) GetOrCreateWorktreeDir(name string) (string, bool, error) {
 	if path, ok := f.worktrees[name]; ok {
-		return path, nil
+		return path, false, nil
 	}
 	// Slugify the name for the fake provider (real provider uses UUID-based naming)
 	slug := strings.ReplaceAll(name, "/", "-")
 	path := filepath.Join(f.baseDir, slug)
 	if err := os.MkdirAll(path, 0755); err != nil {
-		return "", err
+		return "", false, err
 	}
 	f.worktrees[name] = path
-	return path, nil
+	return path, true, nil
 }
 
 func (f *fakeWorktreeDirProvider) GetWorktreeDir(name string) (string, error) {
@@ -1746,4 +1746,38 @@ func TestFindBranchCheckout_DetectsLinkedWorktree(t *testing.T) {
 	_, found, err = mgr.findBranchCheckout("feature/not-checked-out")
 	require.NoError(t, err)
 	assert.False(t, found, "a branch checked out nowhere must not be flagged")
+}
+
+// unreadableDirProvider makes each new worktree directory with no permission
+// bits, as a process umask of 0777 does.
+type unreadableDirProvider struct {
+	*fakeWorktreeDirProvider
+}
+
+func (p *unreadableDirProvider) GetOrCreateWorktreeDir(name string) (string, bool, error) {
+	path, created, err := p.fakeWorktreeDirProvider.GetOrCreateWorktreeDir(name)
+	if err != nil {
+		return "", false, err
+	}
+	if err = os.Chmod(path, 0); err != nil {
+		return "", false, err
+	}
+	return path, created, nil
+}
+
+// TestSetupWorktree_RemovesUnreadableNewDirectory checks that a directory the
+// provider made in this call does not stay when the setup cannot read it.
+func TestSetupWorktree_RemovesUnreadableNewDirectory(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a directory that has no permission bits")
+	}
+	_, repoDir := newTestRepoOnDisk(t)
+	mgr, err := NewGitManager(repoDir)
+	require.NoError(t, err)
+	provider := newFakeWorktreeDirProvider(t)
+
+	_, err = mgr.SetupWorktree(&unreadableDirProvider{provider}, "feature/unreadable", "", false)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "reading worktree directory")
+	assertNoWorktreeDirs(t, provider)
 }

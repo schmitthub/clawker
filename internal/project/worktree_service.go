@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -420,25 +421,48 @@ type flatWorktreeDirProvider struct {
 	knownPaths    map[string]string // branch -> absolute path (from registry)
 }
 
-func (p *flatWorktreeDirProvider) GetOrCreateWorktreeDir(name string) (string, error) {
+func (p *flatWorktreeDirProvider) GetOrCreateWorktreeDir(name string) (string, bool, error) {
 	// Reuse known path for existing worktrees
 	if path, ok := p.knownPaths[name]; ok {
-		if err := os.MkdirAll(path, 0o755); err != nil {
-			return "", fmt.Errorf("creating worktree directory: %w", err)
+		created, err := makeWorktreeDir(path)
+		if err != nil {
+			return "", false, err
 		}
-		return path, nil
+		return path, created, nil
 	}
 
 	// Generate new UUID-based directory
 	dirName := generateWorktreeDirName(p.repoName, p.projectName)
 	path := filepath.Join(p.worktreesRoot, dirName)
-	if err := os.MkdirAll(path, 0o755); err != nil {
-		return "", fmt.Errorf("creating worktree directory: %w", err)
+	created, err := makeWorktreeDir(path)
+	if err != nil {
+		return "", false, err
 	}
 
 	// Track the new path so RemoveWorktree can find it on cleanup
 	p.knownPaths[name] = path
-	return path, nil
+	return path, created, nil
+}
+
+// worktreeDirMode is the mode of a new worktree directory: the owner and the
+// group only.
+const worktreeDirMode fs.FileMode = 0o750
+
+// makeWorktreeDir makes the directory at path when it does not exist, and
+// reports if this call made it.
+func makeWorktreeDir(path string) (bool, error) {
+	err := os.Mkdir(path, worktreeDirMode)
+	if errors.Is(err, fs.ErrExist) {
+		return false, nil
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		// A parent is missing, so the directory is new.
+		err = os.MkdirAll(path, worktreeDirMode)
+	}
+	if err != nil {
+		return false, fmt.Errorf("creating worktree directory: %w", err)
+	}
+	return true, nil
 }
 
 func (p *flatWorktreeDirProvider) GetWorktreeDir(name string) (string, error) {

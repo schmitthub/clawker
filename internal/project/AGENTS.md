@@ -206,6 +206,8 @@ PruneStaleWorktrees(_ context.Context, projectRoot string, dryRun bool) (*PruneS
 
 Flat UUID-based naming under the worktrees root (`consts.WorktreesSubdir()`): `<repoName>-<projectName>-<sha256(uuid)[:12]>`. Registry (`ProjectEntry.Worktrees[branch].Path`) is the source of truth for path lookups.
 
+New worktree directories get mode `0750` (`worktreeDirMode`). `GetOrCreateWorktreeDir` reports if the call made the directory.
+
 `flatWorktreeDirProvider` implements `git.WorktreeDirProvider`: reuses known path from registry for existing entries, generates UUID-based path for new ones. `newFlatWorktreeDirProvider` ensures the worktrees root exists and returns an error when creation fails — there is no un-ensured fallback path.
 
 ### Prune
