@@ -186,13 +186,17 @@ func (s *worktreeService) unregisterPrunable(
 	worktrees map[string]WorktreeEntry,
 	result *PruneStaleResult,
 ) {
-	for _, name := range result.Prunable {
+	candidates := result.Prunable
+	result.Prunable = make([]string, 0, len(candidates))
+	for _, name := range candidates {
 		err := removeOrphanedGitMetadata(manager, wtMgr, worktrees[name].Path)
 		if errors.Is(err, errWorktreeLockedBeforeRemoval) {
 			// Locked after classification: skipped, as other locked entries.
+			// It is not prunable, so that callers do not report it as removed.
 			result.Locked = append(result.Locked, name)
 			continue
 		}
+		result.Prunable = append(result.Prunable, name)
 		if err != nil {
 			result.Failed[name] = err
 			continue
