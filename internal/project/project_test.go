@@ -712,6 +712,21 @@ func TestProjectManager_FullLifecycle(t *testing.T) {
 
 		t.Chdir(repoDir)
 
+		// A worktree that git did not move: its directory is deleted, prune
+		// removes the metadata on disk, and the branch is free again.
+		deleted, err := proj.AddWorktree(ctx, "feature/deleted", "")
+		require.NoError(t, err)
+		require.NoError(t, os.RemoveAll(deleted.Path))
+		deletedResult, err := proj.PruneStaleWorktrees(ctx, false)
+		require.NoError(t, err)
+		require.Empty(t, deletedResult.Failed)
+		require.Equal(t, []string{"feature/deleted"}, deletedResult.Removed)
+		require.NoDirExists(t, filepath.Join(gitMgr.GitDir(), "worktrees", filepath.Base(deleted.Path)),
+			"prune must remove the git metadata of a worktree whose directory is gone")
+		readded, err := proj.AddWorktree(ctx, "feature/deleted", "")
+		require.NoError(t, err, "the branch must be free for a new worktree after prune")
+		assert.Equal(t, project.WorktreeHealthy, readded.Status)
+
 		state, err := proj.AddWorktree(ctx, "feature/moved", "")
 		require.NoError(t, err)
 

@@ -204,7 +204,7 @@ func (s *worktreeService) unregisterPrunable(
 // to report the branch as checked out there, and a new worktree for the branch
 // is refused. Metadata of a worktree whose directory exists stays: the
 // directory can hold work of the user. This includes a worktree that git moved:
-// the recorded path is gone, but the metadata points to a directory that exists.
+// the recorded path is gone, but the metadata points to a different directory.
 func removeOrphanedGitMetadata(manager *git.GitManager, wtMgr *git.WorktreeManager, path string) error {
 	if path == "" {
 		return nil
@@ -230,12 +230,12 @@ func removeOrphanedGitMetadata(manager *git.GitManager, wtMgr *git.WorktreeManag
 	if err != nil {
 		return fmt.Errorf("reading git worktree metadata: %w", err)
 	}
-	if checkoutDir != "" {
-		if _, statErr := os.Stat(checkoutDir); statErr == nil {
-			return nil
-		} else if !os.IsNotExist(statErr) {
-			return fmt.Errorf("checking moved worktree directory: %w", statErr)
-		}
+	// The pointer is compared as text only. An agent container can write the
+	// git metadata, so this value must not select a path for a filesystem
+	// operation of the host CLI. When git moved the worktree and the user then
+	// deleted it, the metadata stays; `git worktree prune` removes it.
+	if checkoutDir != "" && filepath.Clean(checkoutDir) != filepath.Clean(path) {
+		return nil
 	}
 
 	if err = wtMgr.Remove(wtName); err != nil {
