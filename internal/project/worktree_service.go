@@ -218,7 +218,7 @@ var errWorktreeLockedBeforeRemoval = errors.New("project: worktree was locked be
 // to report the branch as checked out there, and a new worktree for the branch
 // is refused. Metadata of a worktree whose directory exists stays: the
 // directory can hold work of the user. This includes a worktree that git moved:
-// the recorded path is gone, but the metadata points to a different directory.
+// the recorded path is gone, but the metadata points to a directory that exists.
 func removeOrphanedGitMetadata(manager *git.GitManager, wtMgr *git.WorktreeManager, path string) error {
 	if path == "" {
 		return nil
@@ -238,17 +238,11 @@ func removeOrphanedGitMetadata(manager *git.GitManager, wtMgr *git.WorktreeManag
 		return nil
 	}
 
-	// `git worktree move` keeps the metadata name and points it to the new
-	// directory. That checkout uses the metadata, so it must stay.
-	checkoutDir, err := manager.WorktreeCheckoutDir(wtName)
+	inUse, err := metadataCheckoutExists(manager, wtName)
 	if err != nil {
-		return fmt.Errorf("reading git worktree metadata: %w", err)
+		return err
 	}
-	// The pointer is compared as text only. An agent container can write the
-	// git metadata, so this value must not select a path for a filesystem
-	// operation of the host CLI. When git moved the worktree and the user then
-	// deleted it, the metadata stays; `git worktree prune` removes it.
-	if checkoutDir != "" && filepath.Clean(checkoutDir) != filepath.Clean(path) {
+	if inUse {
 		return nil
 	}
 
@@ -267,6 +261,29 @@ func removeOrphanedGitMetadata(manager *git.GitManager, wtMgr *git.WorktreeManag
 		return fmt.Errorf("removing git worktree metadata: %w", err)
 	}
 	return nil
+}
+
+// metadataCheckoutExists reports if the directory that the git metadata of
+// wtName points to exists. `git worktree move` keeps the metadata name and
+// points it to the new directory; that checkout uses the metadata, so it must
+// stay. The decision is the one `git worktree prune` makes: a moved worktree
+// that was then deleted is orphaned.
+func metadataCheckoutExists(manager *git.GitManager, wtName string) (bool, error) {
+	checkoutDir, err := manager.WorktreeCheckoutDir(wtName)
+	if err != nil {
+		return false, fmt.Errorf("reading git worktree metadata: %w", err)
+	}
+	if checkoutDir == "" {
+		return false, nil
+	}
+	info, err := os.Stat(checkoutDir)
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("checking moved worktree directory: %w", err)
+	}
+	return info.IsDir(), nil
 }
 
 // pruneVerdict is the per-worktree outcome of the staleness check.
