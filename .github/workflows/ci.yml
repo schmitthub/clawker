@@ -1,7 +1,6 @@
 name: CI
 
-# The one CI workflow, for pull requests, merge groups (the merge queue of
-# main) and pushes to main. detect.yml
+# The one CI workflow, for pull requests and pushes to main. detect.yml
 # lists the parts of the project and says which changed; the `plan` job
 # below lists which parts each gated job reads. CodeQL stays in codeql.yml
 # (code scanning keys its results on the workflow file) and calls the same
@@ -10,8 +9,12 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
-  # The merge queue of main. Every required check of the main ruleset must
-  # report on the merge group commit, or the queue entry times out.
+  # Not in use: main has no merge queue. GitHub offers merge queues only
+  # for a repository that an organization owns, and a user account owns
+  # this one. The merge group handling in this file and in codeql.yml,
+  # security.yml and lint.yml is ready for a queue and does not run until
+  # one exists. With a queue, every required check of the main ruleset
+  # must report on the merge group commit, or the queue entry times out.
   merge_group:
   push:
     branches: [main]
@@ -27,13 +30,16 @@ permissions:
   actions: read
 
 jobs:
-  # Pull requests only. A merge group runs every job on the whole project:
-  # it is the test of the pull request together with main and the queue
-  # entries before it. The queue then moves main to that same commit, so a
-  # push to main does not run the heavy jobs again. It keeps what main
+  # Pull requests only. A push to main does not run the heavy jobs again:
+  # the main ruleset requires a pull request to be up to date with main
+  # before it merges ("Require branches to be up to date before merging",
+  # `strict_required_status_checks_policy`), so its own run tested the
+  # content that lands. If that setting goes off, this no longer holds. A push
+  # that bypasses the ruleset gets no tests. The push run keeps what main
   # itself must hold: the embeds cache that pull requests read (`build`)
   # and the Semgrep and Gitleaks results that code scanning compares pull
-  # requests with.
+  # requests with. A merge group (see `on`) would run every job on the
+  # whole project.
   detect:
     name: Detect
     if: github.event_name == 'pull_request'
