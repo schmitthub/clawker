@@ -59,6 +59,7 @@ Behavior details:
 
 - `SetupWorktree` validates/reuses existing directories when possible.
 - `SetupWorktree` removes orphaned git metadata for a target worktree before fresh creation.
+- `SetupWorktree` removes the empty directory it got from the provider when fresh creation fails, through `DeleteWorktreeDir`. A cleanup failure is joined to the returned error.
 - `SetupWorktree` refuses to create a worktree for an existing branch that is already
   checked out elsewhere — the repo root checkout or another linked worktree —
   returning `ErrBranchAlreadyCheckedOut` (path named in the wrapped message). This

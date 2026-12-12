@@ -8,6 +8,7 @@ import (
 	"time"
 
 	gogit "github.com/go-git/go-git/v6"
+	gogitconfig "github.com/go-git/go-git/v6/config"
 	"github.com/go-git/go-git/v6/plumbing/object"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -565,6 +566,13 @@ func TestProjectManager_FullLifecycle(t *testing.T) {
 		repoDir := t.TempDir()
 		repo, err := gogit.PlainInit(repoDir, false)
 		require.NoError(t, err)
+		// go-git refuses to commit when the global git config sets
+		// commit.gpgSign and no signer plugin is registered. Set it off in
+		// the repository so that the test does not depend on the machine.
+		repoCfg, err := repo.Config()
+		require.NoError(t, err)
+		repoCfg.Commit.GpgSign = gogitconfig.OptBoolFalse
+		require.NoError(t, repo.SetConfig(repoCfg))
 		wt, err := repo.Worktree()
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(repoDir, "README.md"), []byte("# Test\n"), 0o644))
@@ -620,6 +628,48 @@ func TestProjectManager_FullLifecycle(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, states, 1)
 		assert.True(t, states[0].IsLocked, "worktree should be marked as locked")
+	})
+
+	t.Run("prune lets the branch be added again after its directory was deleted", func(t *testing.T) {
+		cfg := configmocks.NewIsolatedTestConfig(t)
+		root := os.Getenv(cfg.TestRepoDirEnvVar())
+		resolvedRoot, err := filepath.EvalSymlinks(root)
+		require.NoError(t, err)
+
+		inMemGit := gittest.NewInMemoryGitManager(t, resolvedRoot)
+		factory := func(_ string) (*git.GitManager, error) {
+			return inMemGit.GitManager, nil
+		}
+
+		mgr, err := project.NewProjectManager(logger.Nop(), factory, cfg.ProjectName(), newTestRegistry(t))
+		require.NoError(t, err)
+		ctx := context.Background()
+
+		proj, err := mgr.Register(ctx, "prune-readd", resolvedRoot)
+		require.NoError(t, err)
+
+		t.Chdir(resolvedRoot)
+
+		state, err := proj.AddWorktree(ctx, "feature/readd", "")
+		require.NoError(t, err)
+
+		// The user deletes the directory; git keeps its metadata for the worktree.
+		require.NoError(t, os.RemoveAll(state.Path))
+
+		pruneResult, err := proj.PruneStaleWorktrees(ctx, false)
+		require.NoError(t, err)
+		require.Equal(t, []string{"feature/readd"}, pruneResult.Removed)
+		require.Empty(t, pruneResult.Failed)
+
+		wtMgr, err := inMemGit.Worktrees()
+		require.NoError(t, err)
+		metadataExists, err := wtMgr.Exists(filepath.Base(state.Path))
+		require.NoError(t, err)
+		assert.False(t, metadataExists, "prune must remove the git metadata of a worktree whose directory is gone")
+
+		readded, err := proj.AddWorktree(ctx, "feature/readd", "")
+		require.NoError(t, err, "the branch must be free for a new worktree after prune")
+		assert.Equal(t, project.WorktreeHealthy, readded.Status)
 	})
 
 	t.Run("rejects duplicate root", func(t *testing.T) {

@@ -159,7 +159,7 @@ func (s *worktreeService) PruneStaleWorktrees(
 	if dryRun {
 		return result, nil
 	}
-	s.unregisterPrunable(projectRoot, result)
+	s.unregisterPrunable(projectRoot, wtMgr, projectEntry.Worktrees, result)
 	return result, nil
 }
 
@@ -176,16 +176,55 @@ func (s *worktreeService) gitManager(projectRoot string) (*git.GitManager, error
 	return manager, nil
 }
 
-// unregisterPrunable drops each prunable worktree from the registry, recording
-// per-entry failures in result.Failed rather than aborting the sweep.
-func (s *worktreeService) unregisterPrunable(projectRoot string, result *PruneStaleResult) {
+// unregisterPrunable drops each prunable worktree from the registry, and its
+// orphaned git metadata first, recording per-entry failures in result.Failed
+// rather than aborting the sweep.
+func (s *worktreeService) unregisterPrunable(
+	projectRoot string,
+	wtMgr *git.WorktreeManager,
+	worktrees map[string]WorktreeEntry,
+	result *PruneStaleResult,
+) {
 	for _, name := range result.Prunable {
+		if err := removeOrphanedGitMetadata(wtMgr, worktrees[name].Path); err != nil {
+			result.Failed[name] = err
+			continue
+		}
 		if err := s.reg.UnregisterWorktree(projectRoot, name); err != nil {
 			result.Failed[name] = fmt.Errorf("updating project registry: %w", err)
 			continue
 		}
 		result.Removed = append(result.Removed, name)
 	}
+}
+
+// removeOrphanedGitMetadata removes the git metadata of a worktree whose
+// directory is gone, as `git worktree prune` does. Without this, git continues
+// to report the branch as checked out there, and a new worktree for the branch
+// is refused. Metadata of a worktree whose directory exists stays: the
+// directory can hold work of the user.
+func removeOrphanedGitMetadata(wtMgr *git.WorktreeManager, path string) error {
+	if path == "" {
+		return nil
+	}
+	if _, err := os.Stat(path); err == nil {
+		return nil
+	} else if !os.IsNotExist(err) {
+		return fmt.Errorf("checking worktree directory: %w", err)
+	}
+
+	wtName := filepath.Base(path)
+	exists, err := wtMgr.Exists(wtName)
+	if err != nil {
+		return fmt.Errorf("checking git worktree metadata: %w", err)
+	}
+	if !exists {
+		return nil
+	}
+	if err = wtMgr.Remove(wtName); err != nil {
+		return fmt.Errorf("removing git worktree metadata: %w", err)
+	}
+	return nil
 }
 
 // pruneVerdict is the per-worktree outcome of the staleness check.

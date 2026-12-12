@@ -786,6 +786,16 @@ func TestGitManager_SetupWorktree_CleanupOnInvalidBase(t *testing.T) {
 
 	// Verify the error is about resolving the base
 	assert.Contains(t, err.Error(), "resolving base")
+	assertNoWorktreeDirs(t, provider)
+}
+
+// assertNoWorktreeDirs fails when a failed SetupWorktree left a directory in
+// the provider's base directory.
+func assertNoWorktreeDirs(t *testing.T, provider *fakeWorktreeDirProvider) {
+	t.Helper()
+	entries, err := os.ReadDir(provider.baseDir)
+	require.NoError(t, err)
+	assert.Empty(t, entries, "a failed SetupWorktree must not leave a worktree directory")
 }
 
 func TestGitManager_Worktrees_ConcurrentAccess(t *testing.T) {
@@ -1542,6 +1552,7 @@ func TestGitManager_SetupWorktree_RejectsExplicitRemoteRef(t *testing.T) {
 		exists, bErr := fx.mgr.BranchExists(ref)
 		require.NoError(t, bErr)
 		assert.False(t, exists, "no literal remote-prefixed branch should be created")
+		assertNoWorktreeDirs(t, provider)
 	})
 
 	t.Run("<remote>/<name> where no such remote-tracking ref exists is NOT rejected", func(t *testing.T) {
@@ -1710,6 +1721,7 @@ func TestSetupWorktree_RefusesBranchCheckedOutAtRoot(t *testing.T) {
 	assert.ErrorIs(t, err, ErrBranchAlreadyCheckedOut)
 	assert.Contains(t, err.Error(), repoDir, "error must name the conflicting checkout path")
 	assert.Contains(t, err.Error(), "feature/x")
+	assertNoWorktreeDirs(t, provider)
 }
 
 // TestFindBranchCheckout_DetectsLinkedWorktree exercises the linked-worktree

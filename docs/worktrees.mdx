@@ -125,7 +125,7 @@ clawker worktree prune --dry-run
 clawker worktree prune
 ```
 
-A worktree is considered prunable when any of: the directory is missing, git metadata is gone, or the branch has been deleted. However, **locked worktrees are never pruned** — even if they appear stale. If a worktree has been locked with `git worktree lock`, it's skipped during pruning and reported separately in the output.
+A worktree is considered prunable when any of: the directory is missing, git metadata is gone, or the branch has been deleted. When the directory is missing, prune also removes the git metadata of the worktree (as `git worktree prune` does), so you can create a new worktree for the same branch. However, **locked worktrees are never pruned** — even if they appear stale. If a worktree has been locked with `git worktree lock`, it's skipped during pruning and reported separately in the output.
 
 ## Automatic Worktree Creation via `--worktree`
 

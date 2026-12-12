@@ -189,163 +189,226 @@ func (g *GitManager) Worktrees() (*WorktreeManager, error) {
 //
 // Returns the worktree path ready for mounting.
 func (g *GitManager) SetupWorktree(dirs WorktreeDirProvider, branch, base string, noTrack bool) (string, error) {
-	// 1. Get or create caller-managed worktree directory
+	// Get or create caller-managed worktree directory
 	wtPath, err := dirs.GetOrCreateWorktreeDir(branch)
 	if err != nil {
 		return "", fmt.Errorf("creating worktree directory: %w", err)
 	}
 
-	// 2. Check if worktree already exists (directory has files)
 	entries, err := os.ReadDir(wtPath)
 	if err != nil {
 		return "", fmt.Errorf("reading worktree directory: %w", err)
 	}
 
-	if len(entries) > 0 {
-		// Worktree exists, verify it's valid and return
-		wt, err := g.Worktrees()
-		if err != nil {
-			return "", fmt.Errorf("initializing worktree manager: %w", err)
-		}
-		if _, err := wt.Open(wtPath); err != nil {
-			return "", fmt.Errorf("worktree directory exists but is invalid: %w", err)
-		}
-		return wtPath, nil
-	}
-
-	// 3. Initialize worktree manager
 	wt, err := g.Worktrees()
 	if err != nil {
 		return "", fmt.Errorf("initializing worktree manager: %w", err)
 	}
 
-	// 4. Check if git already has this worktree registered (orphaned metadata)
-	// This can happen if someone manually deletes the worktree directory but
-	// the git metadata in .git/worktrees/ remains.
-	wtName := filepath.Base(wtPath)
-	exists, err := wt.Exists(wtName)
-	if err != nil {
-		return "", fmt.Errorf("checking existing worktree: %w", err)
-	}
-	if exists {
-		// Git has worktree metadata - try to open it
-		if _, err := wt.Open(wtPath); err == nil {
-			// Valid worktree exists, return it (idempotent)
-			return wtPath, nil
+	if len(entries) > 0 {
+		// Worktree exists (directory has files), verify it's valid and return
+		if _, openErr := wt.Open(wtPath); openErr != nil {
+			return "", fmt.Errorf("worktree directory exists but is invalid: %w", openErr)
 		}
-		// Orphaned metadata - remove it before creating fresh
-		if err := wt.Remove(wtName); err != nil {
-			return "", fmt.Errorf("git worktree %q exists but is orphaned, failed to clean: %w", wtName, err)
-		}
+		return wtPath, nil
 	}
 
-	// 5. Check if branch already exists
-	branchRef := plumbing.NewBranchReferenceName(branch)
-	branchExists, err := g.BranchExists(branch)
-	if err != nil {
-		return "", fmt.Errorf("checking if branch exists: %w", err)
+	// The directory is empty, so this call owns it. Remove it when the
+	// creation fails, or each failed attempt leaves an empty directory.
+	createErr := g.createWorktree(wt, wtPath, branch, base, noTrack)
+	if createErr == nil {
+		return wtPath, nil
 	}
+	if delErr := dirs.DeleteWorktreeDir(branch); delErr != nil {
+		createErr = errors.Join(createErr, fmt.Errorf("removing worktree directory: %w", delErr))
+	}
+	return "", createErr
+}
 
-	// 6. Create git worktree
+// createWorktree makes the git worktree for branch in the empty directory
+// wtPath. It does not remove wtPath on failure; SetupWorktree owns that.
+func (g *GitManager) createWorktree(wt *WorktreeManager, wtPath, branch, base string, noTrack bool) error {
 	// Use directory basename as worktree name (filesystem-safe path returned by GetOrCreateWorktreeDir).
 	// Branch names like "a/foo" have slashes that go-git rejects in worktree names,
 	// but the directory basename contains no slashes. This matches native git behavior.
+	wtName := filepath.Base(wtPath)
+
+	reusable, err := reuseOrClearGitMetadata(wt, wtPath, wtName)
+	if err != nil || reusable {
+		return err
+	}
+
+	branchExists, err := g.BranchExists(branch)
+	if err != nil {
+		return fmt.Errorf("checking if branch exists: %w", err)
+	}
 	if branchExists {
-		// Refuse if the branch is already checked out elsewhere (root or another
-		// worktree). go-git would happily create a second checkout of one branch;
-		// a commit in either then slides the other's HEAD onto content it never
-		// materialized. Mirror native `git worktree add`'s interlock.
-		if loc, inUse, err := g.findBranchCheckout(branch); err != nil {
-			return "", fmt.Errorf("checking branch checkout state: %w", err)
-		} else if inUse {
-			return "", fmt.Errorf("%w: %q is checked out at %s", ErrBranchAlreadyCheckedOut, branch, loc)
-		}
+		return g.addWorktreeForExistingBranch(wt, wtPath, wtName, branch)
+	}
+	return g.addWorktreeForNewBranch(wt, wtPath, wtName, branch, base, noTrack)
+}
 
-		// Branch exists - check it out without creating a new one
-		if err := wt.AddWithExistingBranch(wtPath, wtName, branchRef); err != nil {
-			// Clean up directory and git metadata on failure
-			_ = os.RemoveAll(wtPath)
-			_ = wt.Remove(wtName) // best effort - may not exist if Add failed early
-			return "", fmt.Errorf("creating git worktree for existing branch: %w", err)
-		}
-	} else {
-		// Reject an explicit remote-tracking ref used as the branch name (e.g.
-		// "origin/foo" when refs/remotes/origin/foo exists). Native git detaches
-		// HEAD there; clawker's branch-keyed worktrees do not support detached
-		// HEAD, so steer the user to the bare name (which dwim-tracks the remote)
-		// rather than silently creating a literal "origin/foo" local branch.
-		// Only fires when no explicit base is given and the ref actually exists;
-		// a genuine lookup error must surface, not be read as "ref absent".
-		if base == "" {
-			if remote, remoteBranch, ok := g.splitRemoteBranch(branch); ok {
-				_, refErr := g.repo.Reference(plumbing.NewRemoteReferenceName(remote, remoteBranch), true)
-				switch {
-				case refErr == nil:
-					return "", fmt.Errorf(
-						"%w: %q; use %q to create a worktree that tracks it",
-						ErrExplicitRemoteRef, branch, remoteBranch)
-				case errors.Is(refErr, plumbing.ErrReferenceNotFound):
-					// Genuinely absent — fall through to normal branch creation.
-				default:
-					return "", fmt.Errorf("checking remote-tracking ref %s/%s: %w", remote, remoteBranch, refErr)
-				}
-			}
-		}
+// reuseOrClearGitMetadata handles git metadata that is already registered for
+// wtName. This can happen if someone manually deletes the worktree directory
+// but the git metadata in .git/worktrees/ remains. It returns true when the
+// metadata is a valid worktree at wtPath (idempotent reuse). Orphaned metadata
+// is removed so that a fresh worktree can be created.
+func reuseOrClearGitMetadata(wt *WorktreeManager, wtPath, wtName string) (bool, error) {
+	exists, err := wt.Exists(wtName)
+	if err != nil {
+		return false, fmt.Errorf("checking existing worktree: %w", err)
+	}
+	if !exists {
+		return false, nil
+	}
+	if _, openErr := wt.Open(wtPath); openErr == nil {
+		return true, nil
+	}
+	if err = wt.Remove(wtName); err != nil {
+		return false, fmt.Errorf("git worktree %q exists but is orphaned, failed to clean: %w", wtName, err)
+	}
+	return false, nil
+}
 
-		// Branch doesn't exist - create it. Resolve the base commit and decide
-		// whether the new branch should track a remote-tracking branch.
-		var baseCommit plumbing.Hash
-		var upRemote, upRemoteBranch string // empty upRemote => no upstream to set
+// addWorktreeForExistingBranch checks out an existing branch in a new worktree.
+func (g *GitManager) addWorktreeForExistingBranch(wt *WorktreeManager, wtPath, wtName, branch string) error {
+	// Refuse if the branch is already checked out elsewhere (root or another
+	// worktree). go-git would happily create a second checkout of one branch;
+	// a commit in either then slides the other's HEAD onto content it never
+	// materialized. Mirror native `git worktree add`'s interlock.
+	loc, inUse, err := g.findBranchCheckout(branch)
+	if err != nil {
+		return fmt.Errorf("checking branch checkout state: %w", err)
+	}
+	if inUse {
+		return fmt.Errorf("%w: %q is checked out at %s", ErrBranchAlreadyCheckedOut, branch, loc)
+	}
 
-		switch {
-		case base != "":
-			hash, err := g.repo.ResolveRevision(plumbing.Revision(base))
-			if err != nil {
-				return "", fmt.Errorf("resolving base %q: %w", base, err)
-			}
-			baseCommit = *hash
-			// git's --track default: a remote-tracking start point becomes upstream.
-			if remote, remoteBranch, ok := g.splitRemoteBranch(base); ok {
-				upRemote, upRemoteBranch = remote, remoteBranch
-			}
-		default:
-			// No base: consult remote-tracking refs (the dwim rule) before
-			// falling back to HEAD, matching native `git worktree add`.
-			remote, hash, found, rErr := g.ResolveRemoteTrackingBranch(branch)
-			if rErr != nil {
-				return "", rErr
-			}
-			if found {
-				baseCommit = hash
-				upRemote, upRemoteBranch = remote, branch
-			}
+	// Branch exists - check it out without creating a new one
+	err = wt.AddWithExistingBranch(wtPath, wtName, plumbing.NewBranchReferenceName(branch))
+	if err != nil {
+		return g.undoWorktreeAdd(fmt.Errorf("creating git worktree for existing branch: %w", err), wt, wtName)
+	}
+	return nil
+}
+
+// undoWorktreeAdd removes what a failed add left in the repository: the git
+// metadata of wtName when it exists (an add that fails early writes none), and
+// each given branch ref. It returns cause, with cleanup failures joined to it.
+func (g *GitManager) undoWorktreeAdd(
+	cause error,
+	wt *WorktreeManager,
+	wtName string,
+	refs ...plumbing.ReferenceName,
+) error {
+	errs := []error{cause}
+	exists, err := wt.Exists(wtName)
+	switch {
+	case err != nil:
+		errs = append(errs, fmt.Errorf("checking git worktree metadata: %w", err))
+	case exists:
+		if err = wt.Remove(wtName); err != nil {
+			errs = append(errs, fmt.Errorf("removing git worktree metadata: %w", err))
 		}
-
-		if err := wt.AddWithNewBranch(wtPath, wtName, branchRef, baseCommit); err != nil {
-			// Clean up directory and git metadata on failure. AddWithNewBranch
-			// writes the branch ref into the shared store before checking out, so
-			// a mid-way failure can strand it — wt.Remove only drops worktree
-			// metadata, never branch refs. Remove the ref too (best effort).
-			_ = os.RemoveAll(wtPath)
-			_ = wt.Remove(wtName) // best effort - may not exist if Add failed early
-			_ = g.repo.Storer.RemoveReference(branchRef)
-			return "", fmt.Errorf("creating git worktree: %w", err)
+	}
+	for _, ref := range refs {
+		if err = g.repo.Storer.RemoveReference(ref); err != nil {
+			errs = append(errs, fmt.Errorf("removing branch ref %s: %w", ref.Short(), err))
 		}
+	}
+	return errors.Join(errs...)
+}
 
-		if upRemote != "" && !noTrack {
-			if err := g.SetBranchUpstream(branch, upRemote, upRemoteBranch); err != nil {
-				// The branch ref created by AddWithNewBranch outlives wt.Remove;
-				// drop it too, or a retry would take the branch-exists path and
-				// silently skip tracking (the original failure would be masked).
-				_ = os.RemoveAll(wtPath)
-				_ = wt.Remove(wtName)
-				_ = g.repo.Storer.RemoveReference(branchRef)
-				return "", fmt.Errorf("configuring upstream for %q: %w", branch, err)
-			}
+// addWorktreeForNewBranch creates branch and checks it out in a new worktree.
+func (g *GitManager) addWorktreeForNewBranch(
+	wt *WorktreeManager,
+	wtPath, wtName, branch, base string,
+	noTrack bool,
+) error {
+	if base == "" {
+		if err := g.rejectExplicitRemoteRef(branch); err != nil {
+			return err
 		}
 	}
 
-	return wtPath, nil
+	baseCommit, upRemote, upRemoteBranch, err := g.resolveNewBranchStart(branch, base)
+	if err != nil {
+		return err
+	}
+
+	branchRef := plumbing.NewBranchReferenceName(branch)
+	if err = wt.AddWithNewBranch(wtPath, wtName, branchRef, baseCommit); err != nil {
+		// Clean up git metadata on failure. AddWithNewBranch writes the branch
+		// ref into the shared store before checking out, so a mid-way failure
+		// can strand it — wt.Remove only drops worktree metadata, never branch
+		// refs. Remove the ref too.
+		return g.undoWorktreeAdd(fmt.Errorf("creating git worktree: %w", err), wt, wtName, branchRef)
+	}
+
+	if upRemote == "" || noTrack {
+		return nil
+	}
+	if err = g.SetBranchUpstream(branch, upRemote, upRemoteBranch); err != nil {
+		// The branch ref created by AddWithNewBranch outlives wt.Remove;
+		// drop it too, or a retry would take the branch-exists path and
+		// silently skip tracking (the original failure would be masked).
+		return g.undoWorktreeAdd(fmt.Errorf("configuring upstream for %q: %w", branch, err), wt, wtName, branchRef)
+	}
+	return nil
+}
+
+// rejectExplicitRemoteRef rejects an explicit remote-tracking ref used as the
+// branch name (e.g. "origin/foo" when refs/remotes/origin/foo exists). Native
+// git detaches HEAD there; clawker's branch-keyed worktrees do not support
+// detached HEAD, so steer the user to the bare name (which dwim-tracks the
+// remote) rather than silently creating a literal "origin/foo" local branch.
+// It fires only when the ref actually exists; a genuine lookup error must
+// surface, not be read as "ref absent".
+func (g *GitManager) rejectExplicitRemoteRef(branch string) error {
+	remote, remoteBranch, ok := g.splitRemoteBranch(branch)
+	if !ok {
+		return nil
+	}
+	_, refErr := g.repo.Reference(plumbing.NewRemoteReferenceName(remote, remoteBranch), true)
+	switch {
+	case refErr == nil:
+		return fmt.Errorf(
+			"%w: %q; use %q to create a worktree that tracks it",
+			ErrExplicitRemoteRef, branch, remoteBranch)
+	case errors.Is(refErr, plumbing.ErrReferenceNotFound):
+		// Genuinely absent — normal branch creation.
+		return nil
+	default:
+		return fmt.Errorf("checking remote-tracking ref %s/%s: %w", remote, remoteBranch, refErr)
+	}
+}
+
+// resolveNewBranchStart resolves the commit a new branch starts at and the
+// remote-tracking branch it tracks. A zero commit means HEAD. An empty remote
+// means no upstream.
+func (g *GitManager) resolveNewBranchStart(branch, base string) (plumbing.Hash, string, string, error) {
+	if base != "" {
+		hash, err := g.repo.ResolveRevision(plumbing.Revision(base))
+		if err != nil {
+			return plumbing.ZeroHash, "", "", fmt.Errorf("resolving base %q: %w", base, err)
+		}
+		// git's --track default: a remote-tracking start point becomes upstream.
+		if remote, remoteBranch, ok := g.splitRemoteBranch(base); ok {
+			return *hash, remote, remoteBranch, nil
+		}
+		return *hash, "", "", nil
+	}
+
+	// No base: consult remote-tracking refs (the dwim rule) before
+	// falling back to HEAD, matching native `git worktree add`.
+	remote, hash, found, err := g.ResolveRemoteTrackingBranch(branch)
+	if err != nil {
+		return plumbing.ZeroHash, "", "", err
+	}
+	if !found {
+		return plumbing.ZeroHash, "", "", nil
+	}
+	return hash, remote, branch, nil
 }
 
 // RemoveWorktree removes a worktree (both git metadata and directory).
