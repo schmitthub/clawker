@@ -32,7 +32,9 @@ permissions:
 jobs:
   # Pull requests only. A push to main does not run the heavy jobs again:
   # the main ruleset requires a pull request to be up to date with main
-  # before it merges, so its own run tested the content that lands. A push
+  # before it merges ("Require branches to be up to date before merging",
+  # `strict_required_status_checks_policy`), so its own run tested the
+  # content that lands. If that setting goes off, this no longer holds. A push
   # that bypasses the ruleset gets no tests. The push run keeps what main
   # itself must hold: the embeds cache that pull requests read (`build`)
   # and the Semgrep and Gitleaks results that code scanning compares pull
