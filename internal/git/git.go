@@ -189,20 +189,23 @@ func (g *GitManager) Worktrees() (*WorktreeManager, error) {
 //
 // Returns the worktree path ready for mounting.
 func (g *GitManager) SetupWorktree(dirs WorktreeDirProvider, branch, base string, noTrack bool) (string, error) {
+	// Before the provider makes a directory, so that a failure here leaves none.
+	wt, err := g.Worktrees()
+	if err != nil {
+		return "", fmt.Errorf("initializing worktree manager: %w", err)
+	}
+
 	// Get or create caller-managed worktree directory
 	wtPath, err := dirs.GetOrCreateWorktreeDir(branch)
 	if err != nil {
 		return "", fmt.Errorf("creating worktree directory: %w", err)
 	}
 
+	// A directory that cannot be read is not removed: it is not known to be
+	// empty, and it can be an existing worktree with work of the user.
 	entries, err := os.ReadDir(wtPath)
 	if err != nil {
 		return "", fmt.Errorf("reading worktree directory: %w", err)
-	}
-
-	wt, err := g.Worktrees()
-	if err != nil {
-		return "", fmt.Errorf("initializing worktree manager: %w", err)
 	}
 
 	if len(entries) > 0 {
