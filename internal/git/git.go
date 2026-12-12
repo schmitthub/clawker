@@ -598,6 +598,34 @@ func (g *GitManager) findBranchCheckout(branch string) (string, bool, error) {
 	return "", false, nil
 }
 
+// WorktreeCheckoutDir returns the checkout directory that the git metadata of
+// the worktree slug points to (.git/worktrees/<slug>/gitdir holds
+// "<checkout>/.git"). After `git worktree move`, this is the new directory,
+// while the metadata keeps its name. It returns "" when the repository is not
+// filesystem-backed or the metadata has no gitdir file.
+func (g *GitManager) WorktreeCheckoutDir(slug string) (string, error) {
+	gitDir := g.GitDir()
+	if gitDir == "" {
+		return "", nil // in-memory repo, no gitdir file
+	}
+	metadataDir := filepath.Join(gitDir, "worktrees", slug)
+	data, err := os.ReadFile(filepath.Join(metadataDir, "gitdir"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("reading gitdir of worktree %q: %w", slug, err)
+	}
+	dotGit := strings.TrimSpace(string(data))
+	if dotGit == "" {
+		return "", nil
+	}
+	if !filepath.IsAbs(dotGit) {
+		dotGit = filepath.Join(metadataDir, dotGit)
+	}
+	return filepath.Dir(dotGit), nil
+}
+
 // worktreePathFromSlug resolves a linked worktree's checkout directory from its
 // gitdir pointer (best-effort, for the conflict message). The gitdir file holds
 // "<worktree>/.git"; its parent is the checkout. Falls back to the slug when the

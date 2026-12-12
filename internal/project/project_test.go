@@ -672,6 +672,71 @@ func TestProjectManager_FullLifecycle(t *testing.T) {
 		assert.Equal(t, project.WorktreeHealthy, readded.Status)
 	})
 
+	t.Run("prune keeps the git metadata of a worktree that git moved", func(t *testing.T) {
+		cfg := configmocks.NewIsolatedTestConfig(t)
+
+		repoDir := t.TempDir()
+		repo, err := gogit.PlainInit(repoDir, false)
+		require.NoError(t, err)
+		repoCfg, err := repo.Config()
+		require.NoError(t, err)
+		repoCfg.Commit.GpgSign = gogitconfig.OptBoolFalse
+		require.NoError(t, repo.SetConfig(repoCfg))
+		wt, err := repo.Worktree()
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(repoDir, "README.md"), []byte("# Test\n"), 0o644))
+		_, err = wt.Add("README.md")
+		require.NoError(t, err)
+		_, err = wt.Commit("initial", &gogit.CommitOptions{
+			All:               false,
+			AllowEmptyCommits: false,
+			Author:            &object.Signature{Name: "test", Email: "t@t.com", When: time.Now()},
+			Committer:         nil,
+			Parents:           nil,
+			Signer:            nil,
+			Amend:             false,
+		})
+		require.NoError(t, err)
+
+		gitMgr := git.NewGitManagerWithRepo(repo, repoDir)
+		factory := func(_ string) (*git.GitManager, error) {
+			return gitMgr, nil
+		}
+
+		mgr, err := project.NewProjectManager(logger.Nop(), factory, cfg.ProjectName(), newTestRegistry(t))
+		require.NoError(t, err)
+		ctx := context.Background()
+
+		proj, err := mgr.Register(ctx, "move-test", repoDir)
+		require.NoError(t, err)
+
+		t.Chdir(repoDir)
+
+		state, err := proj.AddWorktree(ctx, "feature/moved", "")
+		require.NoError(t, err)
+
+		// Do what `git worktree move` does: the checkout goes to a new path,
+		// the metadata keeps its name, and its gitdir file points to the new
+		// path. The registry still holds the old path.
+		slug := filepath.Base(state.Path)
+		movedPath := filepath.Join(t.TempDir(), "moved")
+		require.NoError(t, os.Rename(state.Path, movedPath))
+		gitdirFile := filepath.Join(gitMgr.GitDir(), "worktrees", slug, "gitdir")
+		require.FileExists(t, gitdirFile)
+		require.NoError(t, os.WriteFile(gitdirFile, []byte(filepath.Join(movedPath, ".git")+"\n"), 0o644))
+
+		pruneResult, err := proj.PruneStaleWorktrees(ctx, false)
+		require.NoError(t, err)
+		require.Empty(t, pruneResult.Failed)
+		assert.Equal(t, []string{"feature/moved"}, pruneResult.Removed, "the stale registry entry is dropped")
+
+		wtMgr, err := gitMgr.Worktrees()
+		require.NoError(t, err)
+		metadataExists, err := wtMgr.Exists(slug)
+		require.NoError(t, err)
+		assert.True(t, metadataExists, "prune must keep the git metadata that the moved checkout uses")
+	})
+
 	t.Run("rejects duplicate root", func(t *testing.T) {
 		mgr := projectmocks.NewTestProjectManager(t, nil)
 		ctx := context.Background()

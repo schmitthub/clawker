@@ -210,7 +210,7 @@ Flat UUID-based naming under the worktrees root (`consts.WorktreesSubdir()`): `<
 
 ### Prune
 
-`PruneStaleWorktrees` marks entries prunable when: directory missing, git metadata missing, or branch deleted. For a prunable entry whose directory is missing, it removes the orphaned git metadata (`.git/worktrees/<slug>`) before it drops the registry entry; a failure goes to `PruneStaleResult.Failed` and the entry stays. Metadata of a worktree whose directory exists is not removed. Locked worktrees (`.git/worktrees/<slug>/locked` exists) are skipped even if stale, reported via `PruneStaleResult.Locked`. Supports dry-run and partial-failure reporting via `PruneStaleResult`.
+`PruneStaleWorktrees` marks entries prunable when: directory missing, git metadata missing, or branch deleted. For a prunable entry whose directory is missing, it removes the orphaned git metadata (`.git/worktrees/<slug>`) before it drops the registry entry; a failure goes to `PruneStaleResult.Failed` and the entry stays. Metadata of a worktree whose directory exists is not removed. This includes a worktree moved with `git worktree move`: the recorded path is gone, but the metadata points to a directory that exists (`GitManager.WorktreeCheckoutDir`), so only the registry entry is dropped. Locked worktrees (`.git/worktrees/<slug>/locked` exists) are skipped even if stale, reported via `PruneStaleResult.Locked`. Supports dry-run and partial-failure reporting via `PruneStaleResult`.
 
 ## Test Doubles (`mocks/`)
 

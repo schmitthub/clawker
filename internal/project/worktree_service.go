@@ -159,7 +159,7 @@ func (s *worktreeService) PruneStaleWorktrees(
 	if dryRun {
 		return result, nil
 	}
-	s.unregisterPrunable(projectRoot, wtMgr, projectEntry.Worktrees, result)
+	s.unregisterPrunable(projectRoot, manager, wtMgr, projectEntry.Worktrees, result)
 	return result, nil
 }
 
@@ -181,12 +181,13 @@ func (s *worktreeService) gitManager(projectRoot string) (*git.GitManager, error
 // rather than aborting the sweep.
 func (s *worktreeService) unregisterPrunable(
 	projectRoot string,
+	manager *git.GitManager,
 	wtMgr *git.WorktreeManager,
 	worktrees map[string]WorktreeEntry,
 	result *PruneStaleResult,
 ) {
 	for _, name := range result.Prunable {
-		if err := removeOrphanedGitMetadata(wtMgr, worktrees[name].Path); err != nil {
+		if err := removeOrphanedGitMetadata(manager, wtMgr, worktrees[name].Path); err != nil {
 			result.Failed[name] = err
 			continue
 		}
@@ -202,8 +203,9 @@ func (s *worktreeService) unregisterPrunable(
 // directory is gone, as `git worktree prune` does. Without this, git continues
 // to report the branch as checked out there, and a new worktree for the branch
 // is refused. Metadata of a worktree whose directory exists stays: the
-// directory can hold work of the user.
-func removeOrphanedGitMetadata(wtMgr *git.WorktreeManager, path string) error {
+// directory can hold work of the user. This includes a worktree that git moved:
+// the recorded path is gone, but the metadata points to a directory that exists.
+func removeOrphanedGitMetadata(manager *git.GitManager, wtMgr *git.WorktreeManager, path string) error {
 	if path == "" {
 		return nil
 	}
@@ -221,6 +223,21 @@ func removeOrphanedGitMetadata(wtMgr *git.WorktreeManager, path string) error {
 	if !exists {
 		return nil
 	}
+
+	// `git worktree move` keeps the metadata name and points it to the new
+	// directory. That checkout uses the metadata, so it must stay.
+	checkoutDir, err := manager.WorktreeCheckoutDir(wtName)
+	if err != nil {
+		return fmt.Errorf("reading git worktree metadata: %w", err)
+	}
+	if checkoutDir != "" {
+		if _, statErr := os.Stat(checkoutDir); statErr == nil {
+			return nil
+		} else if !os.IsNotExist(statErr) {
+			return fmt.Errorf("checking moved worktree directory: %w", statErr)
+		}
+	}
+
 	if err = wtMgr.Remove(wtName); err != nil {
 		return fmt.Errorf("removing git worktree metadata: %w", err)
 	}
