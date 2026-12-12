@@ -233,7 +233,7 @@ func TestMintAgentCert_AdversarialCAInputs(t *testing.T) {
 		dir := t.TempDir()
 		certPath, _ := writeCAPair(t, dir, "valid")
 
-		rsaKey, err := rsa.GenerateKey(rand.Reader, 2048)
+		rsaKey, err := rsa.GenerateKey(rand.Reader, 3072)
 		require.NoError(t, err)
 		rsaDER, err := x509.MarshalPKCS8PrivateKey(rsaKey)
 		require.NoError(t, err)

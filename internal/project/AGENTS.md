@@ -206,11 +206,13 @@ PruneStaleWorktrees(_ context.Context, projectRoot string, dryRun bool) (*PruneS
 
 Flat UUID-based naming under the worktrees root (`consts.WorktreesSubdir()`): `<repoName>-<projectName>-<sha256(uuid)[:12]>`. Registry (`ProjectEntry.Worktrees[branch].Path`) is the source of truth for path lookups.
 
+New worktree directories get mode `0750` (`worktreeDirMode`). `GetOrCreateWorktreeDir` reports if the call made the directory.
+
 `flatWorktreeDirProvider` implements `git.WorktreeDirProvider`: reuses known path from registry for existing entries, generates UUID-based path for new ones. `newFlatWorktreeDirProvider` ensures the worktrees root exists and returns an error when creation fails — there is no un-ensured fallback path.
 
 ### Prune
 
-`PruneStaleWorktrees` marks entries prunable when: directory missing, git metadata missing, or branch deleted. Locked worktrees (`.git/worktrees/<slug>/locked` exists) are skipped even if stale, reported via `PruneStaleResult.Locked`. Supports dry-run and partial-failure reporting via `PruneStaleResult`.
+`PruneStaleWorktrees` marks entries prunable when: directory missing, git metadata missing, or branch deleted. For a prunable entry whose directory is missing, it removes the orphaned git metadata (`.git/worktrees/<slug>`) before it drops the registry entry; a failure goes to `PruneStaleResult.Failed` and the entry stays. Metadata of a worktree whose directory exists is not removed. This includes a worktree moved with `git worktree move`: the recorded path is gone, but the metadata points to a directory that exists (`GitManager.WorktreeCheckoutDir`), so only the registry entry is dropped. Prune does an `os.Stat` on that directory, as `git worktree prune` does. CodeQL reports this as `go/path-injection`; the owner ruled it a false positive (2026-12-12): the lookup returns existence only, and the value comes from the repository's own `.git`. Locked worktrees (`.git/worktrees/<slug>/locked` exists) are skipped even if stale, reported via `PruneStaleResult.Locked`. Supports dry-run and partial-failure reporting via `PruneStaleResult`.
 
 ## Test Doubles (`mocks/`)
 

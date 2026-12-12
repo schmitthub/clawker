@@ -3,6 +3,8 @@
 - `internal/cmd/container/shared/` owns common create/start operations. `CreateContainer` is the shared creation entry point.
 - CLI startup uses the CP manager and host-service interfaces. Keep diagnostics in the logger; the command owns terminal output.
 - `internal/workspace/` owns bind/snapshot workspace handling; `internal/project/` owns worktree identity and lifecycle.
+- Worktree containers mount the main `.git` read-write, so an agent can write the git metadata of each worktree (`.git/worktrees/<slug>/`). Host code that reads it (prune, list, add) reads agent-writable data.
+- Worktree failure handling: a failed `worktree add` removes its new directory, its git metadata, and a branch ref it created (a branch that existed before stays); a cleanup failure is joined to the returned error and can leave state. `worktree prune` removes git metadata only when no checkout uses it (recorded directory gone, `gitdir` target gone, not locked). Details: `internal/git/AGENTS.md`, `internal/project/AGENTS.md`.
 - Bind mode exposes the mounted project. Snapshot mode changes remain in the container copy.
 - `internal/hostproxy/` owns browser callbacks and host-side credential services. `internal/socketbridge/` owns socket forwarding. Preserve their interfaces and test helpers. The git credential action answers `store`/`erase` locally (`get` has no egress check: `forward_https` is the user's choice, Envoy enforces the wire); the host credential store is never written from a container (2026-11-02).
 - `container exec` without `--user` runs as the image USER (root, for clawkerd); the host user is the privileged principal and picks. Agent containers get `consts.DefaultPidsLimit` unless `--pids-limit` is set (`-1` lifts it).

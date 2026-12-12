@@ -59,6 +59,10 @@ Behavior details:
 
 - `SetupWorktree` validates/reuses existing directories when possible.
 - `SetupWorktree` removes orphaned git metadata for a target worktree before fresh creation.
+- `WorktreeCheckoutDir(slug)` returns the checkout directory from `.git/worktrees/<slug>/gitdir` (the new directory after `git worktree move`), or `""` for an in-memory repository or a missing file. Prune uses it to keep the metadata of a moved worktree.
+- `SetupWorktree` removes the empty directory it got from the provider when fresh creation fails, through `DeleteWorktreeDir`. A cleanup failure is joined to the returned error.
+- `WorktreeCheckoutDir` reads the `gitdir` pointer only when it is a small regular file (`ErrGitdirNotRegularFile` otherwise): an agent container can write the git metadata, and a named pipe would block the host CLI.
+- `SetupWorktree` also removes a directory that it cannot read when the provider made it in this call (`created`). An unreadable directory that existed before stays: it can hold work of the user.
 - `SetupWorktree` refuses to create a worktree for an existing branch that is already
   checked out elsewhere — the repo root checkout or another linked worktree —
   returning `ErrBranchAlreadyCheckedOut` (path named in the wrapped message). This
@@ -131,7 +135,7 @@ isLinkedWorktree, err := git.IsInsideWorktree(path)
 
 ```go
 type WorktreeDirProvider interface {
-    GetOrCreateWorktreeDir(name string) (string, error)
+    GetOrCreateWorktreeDir(name string) (path string, created bool, err error) // created: this call made the directory
     GetWorktreeDir(name string) (string, error)
     DeleteWorktreeDir(name string) error
 }

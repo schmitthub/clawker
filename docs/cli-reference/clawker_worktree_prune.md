@@ -9,7 +9,12 @@ Remove stale worktree entries from the registry
 ### Synopsis
 
 Removes worktree entries from the project registry when the worktree
-directory, git metadata, or branch no longer exists.
+directory, git metadata, or branch no longer exists. When the directory is
+gone, the git metadata of the worktree is removed too, so the branch can be
+used for a new worktree. A worktree locked with 'git worktree lock' is
+skipped: its entry and its git metadata stay. For a worktree moved with
+'git worktree move', only the entry is removed: the moved worktree keeps
+its git metadata and its branch.
 
 This can happen when:
 - Native 'git worktree remove' was used (bypasses clawker registry)

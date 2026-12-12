@@ -51,7 +51,9 @@ type WorktreeDirProvider interface {
 	// GetOrCreateWorktreeDir returns the path to a worktree directory,
 	// creating it if it doesn't exist. The name is typically a branch name;
 	// the returned path is implementation-defined and filesystem-safe (no slashes).
-	GetOrCreateWorktreeDir(name string) (string, error)
+	// The bool result is true when this call made the directory. The caller
+	// then owns it and removes it when the work that needed it fails.
+	GetOrCreateWorktreeDir(name string) (string, bool, error)
 
 	// GetWorktreeDir returns the path to an existing worktree directory.
 	// Returns an error if the worktree directory doesn't exist.

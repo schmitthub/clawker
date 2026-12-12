@@ -71,18 +71,18 @@ func newFakeWorktreeDirProvider(t *testing.T) *fakeWorktreeDirProvider {
 	}
 }
 
-func (f *fakeWorktreeDirProvider) GetOrCreateWorktreeDir(name string) (string, error) {
+func (f *fakeWorktreeDirProvider) GetOrCreateWorktreeDir(name string) (string, bool, error) {
 	if path, ok := f.worktrees[name]; ok {
-		return path, nil
+		return path, false, nil
 	}
 	// Slugify the name for the fake provider (real provider uses UUID-based naming)
 	slug := strings.ReplaceAll(name, "/", "-")
 	path := filepath.Join(f.baseDir, slug)
 	if err := os.MkdirAll(path, 0755); err != nil {
-		return "", err
+		return "", false, err
 	}
 	f.worktrees[name] = path
-	return path, nil
+	return path, true, nil
 }
 
 func (f *fakeWorktreeDirProvider) GetWorktreeDir(name string) (string, error) {
@@ -786,6 +786,16 @@ func TestGitManager_SetupWorktree_CleanupOnInvalidBase(t *testing.T) {
 
 	// Verify the error is about resolving the base
 	assert.Contains(t, err.Error(), "resolving base")
+	assertNoWorktreeDirs(t, provider)
+}
+
+// assertNoWorktreeDirs fails when a failed SetupWorktree left a directory in
+// the provider's base directory.
+func assertNoWorktreeDirs(t *testing.T, provider *fakeWorktreeDirProvider) {
+	t.Helper()
+	entries, err := os.ReadDir(provider.baseDir)
+	require.NoError(t, err)
+	assert.Empty(t, entries, "a failed SetupWorktree must not leave a worktree directory")
 }
 
 func TestGitManager_Worktrees_ConcurrentAccess(t *testing.T) {
@@ -1542,6 +1552,7 @@ func TestGitManager_SetupWorktree_RejectsExplicitRemoteRef(t *testing.T) {
 		exists, bErr := fx.mgr.BranchExists(ref)
 		require.NoError(t, bErr)
 		assert.False(t, exists, "no literal remote-prefixed branch should be created")
+		assertNoWorktreeDirs(t, provider)
 	})
 
 	t.Run("<remote>/<name> where no such remote-tracking ref exists is NOT rejected", func(t *testing.T) {
@@ -1710,6 +1721,7 @@ func TestSetupWorktree_RefusesBranchCheckedOutAtRoot(t *testing.T) {
 	assert.ErrorIs(t, err, ErrBranchAlreadyCheckedOut)
 	assert.Contains(t, err.Error(), repoDir, "error must name the conflicting checkout path")
 	assert.Contains(t, err.Error(), "feature/x")
+	assertNoWorktreeDirs(t, provider)
 }
 
 // TestFindBranchCheckout_DetectsLinkedWorktree exercises the linked-worktree
@@ -1734,4 +1746,56 @@ func TestFindBranchCheckout_DetectsLinkedWorktree(t *testing.T) {
 	_, found, err = mgr.findBranchCheckout("feature/not-checked-out")
 	require.NoError(t, err)
 	assert.False(t, found, "a branch checked out nowhere must not be flagged")
+}
+
+// unreadableDirProvider makes each new worktree directory with no permission
+// bits, as a process umask of 0777 does.
+type unreadableDirProvider struct {
+	*fakeWorktreeDirProvider
+}
+
+func (p *unreadableDirProvider) GetOrCreateWorktreeDir(name string) (string, bool, error) {
+	path, created, err := p.fakeWorktreeDirProvider.GetOrCreateWorktreeDir(name)
+	if err != nil {
+		return "", false, err
+	}
+	if err = os.Chmod(path, 0); err != nil {
+		return "", false, err
+	}
+	return path, created, nil
+}
+
+// TestSetupWorktree_RemovesUnreadableNewDirectory checks that a directory the
+// provider made in this call does not stay when the setup cannot read it.
+func TestSetupWorktree_RemovesUnreadableNewDirectory(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a directory that has no permission bits")
+	}
+	_, repoDir := newTestRepoOnDisk(t)
+	mgr, err := NewGitManager(repoDir)
+	require.NoError(t, err)
+	provider := newFakeWorktreeDirProvider(t)
+
+	_, err = mgr.SetupWorktree(&unreadableDirProvider{provider}, "feature/unreadable", "", false)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "reading worktree directory")
+	assertNoWorktreeDirs(t, provider)
+}
+
+// TestWorktreeCheckoutDir_RejectsNonRegularGitdir checks that the gitdir
+// pointer is read only when it is a regular file. An agent container can
+// write the git metadata; a named pipe there would block the host CLI.
+func TestWorktreeCheckoutDir_RejectsNonRegularGitdir(t *testing.T) {
+	_, repoDir := newTestRepoOnDisk(t)
+	mgr, err := NewGitManager(repoDir)
+	require.NoError(t, err)
+
+	metadataDir := filepath.Join(repoDir, ".git", "worktrees", "wt")
+	require.NoError(t, os.MkdirAll(metadataDir, 0o755))
+	target := filepath.Join(t.TempDir(), "pointer")
+	require.NoError(t, os.WriteFile(target, []byte("/somewhere/.git\n"), 0o644))
+	require.NoError(t, os.Symlink(target, filepath.Join(metadataDir, "gitdir")))
+
+	_, err = mgr.WorktreeCheckoutDir("wt")
+	require.ErrorIs(t, err, ErrGitdirNotRegularFile)
 }

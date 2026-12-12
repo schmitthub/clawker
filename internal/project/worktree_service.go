@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -159,7 +160,7 @@ func (s *worktreeService) PruneStaleWorktrees(
 	if dryRun {
 		return result, nil
 	}
-	s.unregisterPrunable(projectRoot, result)
+	s.unregisterPrunable(projectRoot, manager, wtMgr, projectEntry.Worktrees, result)
 	return result, nil
 }
 
@@ -176,16 +177,114 @@ func (s *worktreeService) gitManager(projectRoot string) (*git.GitManager, error
 	return manager, nil
 }
 
-// unregisterPrunable drops each prunable worktree from the registry, recording
-// per-entry failures in result.Failed rather than aborting the sweep.
-func (s *worktreeService) unregisterPrunable(projectRoot string, result *PruneStaleResult) {
-	for _, name := range result.Prunable {
+// unregisterPrunable drops each prunable worktree from the registry, and its
+// orphaned git metadata first, recording per-entry failures in result.Failed
+// rather than aborting the sweep.
+func (s *worktreeService) unregisterPrunable(
+	projectRoot string,
+	manager *git.GitManager,
+	wtMgr *git.WorktreeManager,
+	worktrees map[string]WorktreeEntry,
+	result *PruneStaleResult,
+) {
+	candidates := result.Prunable
+	result.Prunable = make([]string, 0, len(candidates))
+	for _, name := range candidates {
+		err := removeOrphanedGitMetadata(manager, wtMgr, worktrees[name].Path)
+		if errors.Is(err, errWorktreeLockedBeforeRemoval) {
+			// Locked after classification: skipped, as other locked entries.
+			// It is not prunable, so that callers do not report it as removed.
+			result.Locked = append(result.Locked, name)
+			continue
+		}
+		result.Prunable = append(result.Prunable, name)
+		if err != nil {
+			result.Failed[name] = err
+			continue
+		}
 		if err := s.reg.UnregisterWorktree(projectRoot, name); err != nil {
 			result.Failed[name] = fmt.Errorf("updating project registry: %w", err)
 			continue
 		}
 		result.Removed = append(result.Removed, name)
 	}
+}
+
+// errWorktreeLockedBeforeRemoval reports that a prunable worktree got a lock
+// after its classification. Its metadata and registry entry stay.
+var errWorktreeLockedBeforeRemoval = errors.New("project: worktree was locked before its metadata removal")
+
+// removeOrphanedGitMetadata removes the git metadata of a worktree whose
+// directory is gone, as `git worktree prune` does. Without this, git continues
+// to report the branch as checked out there, and a new worktree for the branch
+// is refused. Metadata of a worktree whose directory exists stays: the
+// directory can hold work of the user. This includes a worktree that git moved:
+// the recorded path is gone, but the metadata points to a directory that exists.
+func removeOrphanedGitMetadata(manager *git.GitManager, wtMgr *git.WorktreeManager, path string) error {
+	if path == "" {
+		return nil
+	}
+	if _, err := os.Stat(path); err == nil {
+		return nil
+	} else if !os.IsNotExist(err) {
+		return fmt.Errorf("checking worktree directory: %w", err)
+	}
+
+	wtName := filepath.Base(path)
+	exists, err := wtMgr.Exists(wtName)
+	if err != nil {
+		return fmt.Errorf("checking git worktree metadata: %w", err)
+	}
+	if !exists {
+		return nil
+	}
+
+	inUse, err := metadataCheckoutExists(manager, wtName)
+	if err != nil {
+		return err
+	}
+	if inUse {
+		return nil
+	}
+
+	// The lock was checked when the entry was classified. Check it again
+	// immediately before the removal: `git worktree lock` can run between the
+	// two steps, and the removal in go-git does not look at the lock.
+	locked, err := manager.IsWorktreeLocked(wtName)
+	if err != nil {
+		return fmt.Errorf("checking worktree lock: %w", err)
+	}
+	if locked {
+		return errWorktreeLockedBeforeRemoval
+	}
+
+	if err = wtMgr.Remove(wtName); err != nil {
+		return fmt.Errorf("removing git worktree metadata: %w", err)
+	}
+	return nil
+}
+
+// metadataCheckoutExists reports if the directory that the git metadata of
+// wtName points to exists. `git worktree move` keeps the metadata name and
+// points it to the new directory; that checkout uses the metadata, so it must
+// stay. The decision is the one `git worktree prune` makes: a moved worktree
+// that was then deleted is orphaned.
+func metadataCheckoutExists(manager *git.GitManager, wtName string) (bool, error) {
+	checkoutDir, err := manager.WorktreeCheckoutDir(wtName)
+	if err != nil {
+		return false, fmt.Errorf("reading git worktree metadata: %w", err)
+	}
+	if checkoutDir == "" {
+		return false, nil
+	}
+	info, err := os.Stat(checkoutDir)
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("checking moved worktree directory: %w", err)
+	}
+	return info.IsDir(), nil
 }
 
 // pruneVerdict is the per-worktree outcome of the staleness check.
@@ -322,25 +421,48 @@ type flatWorktreeDirProvider struct {
 	knownPaths    map[string]string // branch -> absolute path (from registry)
 }
 
-func (p *flatWorktreeDirProvider) GetOrCreateWorktreeDir(name string) (string, error) {
+func (p *flatWorktreeDirProvider) GetOrCreateWorktreeDir(name string) (string, bool, error) {
 	// Reuse known path for existing worktrees
 	if path, ok := p.knownPaths[name]; ok {
-		if err := os.MkdirAll(path, 0o755); err != nil {
-			return "", fmt.Errorf("creating worktree directory: %w", err)
+		created, err := makeWorktreeDir(path)
+		if err != nil {
+			return "", false, err
 		}
-		return path, nil
+		return path, created, nil
 	}
 
 	// Generate new UUID-based directory
 	dirName := generateWorktreeDirName(p.repoName, p.projectName)
 	path := filepath.Join(p.worktreesRoot, dirName)
-	if err := os.MkdirAll(path, 0o755); err != nil {
-		return "", fmt.Errorf("creating worktree directory: %w", err)
+	created, err := makeWorktreeDir(path)
+	if err != nil {
+		return "", false, err
 	}
 
 	// Track the new path so RemoveWorktree can find it on cleanup
 	p.knownPaths[name] = path
-	return path, nil
+	return path, created, nil
+}
+
+// worktreeDirMode is the mode of a new worktree directory: the owner and the
+// group only.
+const worktreeDirMode fs.FileMode = 0o750
+
+// makeWorktreeDir makes the directory at path when it does not exist, and
+// reports if this call made it.
+func makeWorktreeDir(path string) (bool, error) {
+	err := os.Mkdir(path, worktreeDirMode)
+	if errors.Is(err, fs.ErrExist) {
+		return false, nil
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		// A parent is missing, so the directory is new.
+		err = os.MkdirAll(path, worktreeDirMode)
+	}
+	if err != nil {
+		return false, fmt.Errorf("creating worktree directory: %w", err)
+	}
+	return true, nil
 }
 
 func (p *flatWorktreeDirProvider) GetWorktreeDir(name string) (string, error) {
