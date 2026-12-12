@@ -43,7 +43,8 @@ name: CodeQL
 # code-scanning rule does not apply to merge groups, and the `CodeQL`
 # results check is never reported on one: github/codeql-action#1537). The
 # pull request run is the gate, and the push run that follows gives main
-# its analysis when the group lands.
+# its analysis when the group lands. ci.yml reports the required `CodeQL`
+# results check on a merge group commit (its `code-scanning-status` job).
 on:
   pull_request:
     branches: [main]

@@ -275,3 +275,34 @@ jobs:
       contents: read
     with:
       run_dockerfile_drift: ${{ needs.plan.outputs.plugin != 'false' }}
+
+  # The code scanning results checks (`CodeQL`, `Semgrep OSS`, `gitleaks`)
+  # are required checks of the main ruleset, but code scanning never
+  # reports them on a merge group commit (github/codeql-action#1537), and
+  # its ruleset rule does not apply to merge groups. A merge group reports
+  # them itself, as commit statuses, when the Security jobs pass: Semgrep
+  # and Gitleaks ran in this run and gate by exit code, and CodeQL gated
+  # the pull request. The main ruleset must accept these three checks from
+  # any source. The pattern is octodemo/codeql-selective-analysis.
+  code-scanning-status:
+    name: Code scanning results
+    needs: security
+    if: ${{ github.event_name == 'merge_group' && needs.security.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      statuses: write
+    steps:
+      - name: Report the code scanning results checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.merge_group.head_sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          for context in CodeQL "Semgrep OSS" gitleaks; do
+            gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" \
+              -f state=success -f context="$context" -f target_url="$RUN_URL" \
+              -f description="Merge group: gated on the pull request and by the Security jobs." >/dev/null
+            echo "Reported $context"
+          done
