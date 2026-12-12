@@ -37,7 +37,8 @@ name: CodeQL
 # re-uploads that commit's analysis from main. The weekly schedule
 # analyzes every language for real.
 #
-# A merge group (the merge queue of main) does no analysis and no upload.
+# Main has no merge queue (see ci.yml), so the merge group handling here
+# does not run. A merge group would do no analysis and no upload.
 # The `Analyze (<lang>)` jobs are required checks, so they must run and
 # report there. Code scanning does not gate a merge group (the ruleset's
 # code-scanning rule does not apply to merge groups, and the `CodeQL`
