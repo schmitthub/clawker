@@ -65,6 +65,14 @@ This creates:
 
 User settings (`~/.config/clawker/settings.yaml`) and XDG directories are bootstrapped automatically on first run. (Run `clawker settings edit` to update Clawker CLI settings, like disabling the global firewall, monitoring stack changes, etc.)
 
+<Note>
+To use Clawker in a repository without committing any Clawker files, put a user-level `clawker.yaml` in your config directory (`~/.config/clawker/` by default, or `$CLAWKER_CONFIG_DIR`). Then run `clawker project register` in the repository instead of `clawker init`. Clawker names the user-level file it will use and asks you to confirm; `--yes` skips the prompt. If no user-level `clawker.yaml` exists, `register` refuses and tells you to run `clawker project init` first.
+
+A project registered this way builds the shared `clawker:<harness>` images instead of per-project ones. A shared image takes nothing from the project directory: loose harnesses and stacks under `.clawker/` and `build.instructions.copy` entries apply only when the project has its own config file.
+
+Every command except host-level ones (`init`, `project`, `settings`, `controlplane`, `firewall`, `monitor`, `bundle`, `alias`, `plugin`, `auth`, `version`) needs a registered project. Outside one, Clawker fails with an error that points you to `clawker init` or `clawker project register`.
+</Note>
+
 ### Customizing Your Config
 
 You can edit `.clawker.yaml` directly, or use the interactive TUI editor:
@@ -119,7 +127,7 @@ So `clawker go dev` expands to the full command above with `$1=dev`. The flags m
 - `-it` — interactive mode with a terminal attached
 - `--rm` — removes the container when it finishes (recommended, volumes are preserved)
 - `--agent dev` — names this container `clawker.<project>.dev`
-- `@` — shortcut that resolves to your built image: the default harness image inside a project (use `@:<harness>`, e.g. `@:codex`, to select a specific harness); outside a project it resolves to the global image from a global `clawker build`
+- `@` — shortcut that resolves to your built image: the default harness image of your project (use `@:<harness>`, e.g. `@:codex`, to select a specific harness). A project without its own config file resolves to the shared global image `clawker:default`
 
 Anything after the `@` is passed to the harness CLI as normal arguments, and arguments after an alias are appended — with the out-of-box claude default, `clawker go dev -c` continues your previous Claude Code session, and `clawker go dev --dangerously-skip-permissions` hands it the infamous yolo flag, safe here because the agent is boxed in.
 
