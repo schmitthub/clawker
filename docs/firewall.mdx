@@ -247,7 +247,7 @@ Each `path_rules` entry:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `path` | string | URL path to match. By default a **prefix** (e.g. `/v1`). Prefix the value with `~` to match it as a **regular expression** instead, which is anchored end-to-end for exact matching (e.g. `~/repos/(myorg\|other)/?`). See [Exact and pattern matching](#exact-and-pattern-matching) below |
+| `path` | string | URL path to match. By default a **prefix** (e.g. `/v1`). Prefix the value with `~` to match it as a **regular expression** instead, which is anchored end-to-end for exact matching (e.g. `~/repos/(myorg\|other)/?`). See [Path rules](#path-rules) below |
 | `action` | string | `allow` or `deny` for requests matching this path (and methods, if set) |
 | `methods` | list | Optional HTTP methods this rule applies to (e.g. `[GET, HEAD]`). Empty = all methods. See [Method gating](#method-gating) below |
 
@@ -448,7 +448,7 @@ All firewall operations are available under `clawker firewall`:
 |---------|---------|
 | `clawker firewall status` | Show firewall health, running containers, rule count |
 | `clawker firewall list` | List all active egress rules |
-| `clawker firewall add DOMAIN` | Add a domain allow rule (use `--path` + `--action` to attach a path-scoped rule; `--path` is a URL path prefix, or a `~`-prefixed regex for exact matching — see [Exact and pattern matching](#exact-and-pattern-matching)) |
+| `clawker firewall add DOMAIN` | Add a domain allow rule (use `--path` + `--action` to attach a path-scoped rule; `--path` is a URL path prefix, or a `~`-prefixed regex for exact matching — see [Path rules](#path-rules)) |
 | `clawker firewall remove DOMAIN` | Remove a domain rule (use `--path` to drop a single path entry; the lookup is exact-string against the stored `path` so a typo or sub-prefix won't match) |
 | `clawker firewall reload` | Force regenerate Envoy/CoreDNS configs from the current rule **state** (does not re-read `.clawker.yaml`) |
 | `clawker firewall refresh` | Re-read the current project's `.clawker.yaml` and sync its `add_domains`/`rules` into the store live — apply yaml edits without a container restart |
@@ -571,7 +571,7 @@ clawker firewall add api.example.com --path /v1 --action allow
 clawker firewall add api.example.com --path /v2 --action deny
 ```
 
-Path rules accumulate across calls. Each entry's `path` is matched as a prefix at request time, unless it is prefixed with `~`, which matches it as an anchored regex for exact matching (see [Exact and pattern matching](#exact-and-pattern-matching)). Adds, updates, and removes look the entry up by exact-string match on `path`: repeating the same `--path` with a different `--action` overwrites that entry's action; a different `--path` value appends a new entry. Use `clawker firewall remove api.example.com --path /v1` to drop a single path rule without removing the whole entry.
+Path rules accumulate across calls. Each entry's `path` is matched as a prefix at request time, unless it is prefixed with `~`, which matches it as an anchored regex for exact matching (see [Path rules](#path-rules)). Adds, updates, and removes look the entry up by exact-string match on `path`: repeating the same `--path` with a different `--action` overwrites that entry's action; a different `--path` value appends a new entry. Use `clawker firewall remove api.example.com --path /v1` to drop a single path rule without removing the whole entry.
 
 ### DNS resolution failures
 
