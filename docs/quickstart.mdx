@@ -70,7 +70,7 @@ To use Clawker in a repository without committing any Clawker files, put a user-
 
 A project registered this way builds the shared `clawker:<harness>` images instead of per-project ones. A shared image takes nothing from the project directory: loose harnesses and stacks under `.clawker/` and `build.instructions.copy` entries apply only when the project has its own config file.
 
-Every command except host-level ones (`init`, `project`, `settings`, `controlplane`, `firewall`, `monitor`, `bundle`, `alias`, `plugin`, `auth`, `version`) needs a registered project. Outside one, Clawker fails with an error that points you to `clawker init` or `clawker project register`.
+Every command except host-level ones (`init`, `project`, `settings`, `controlplane`, `firewall`, `monitor`, `bundle`, `alias`, `plugin`, `auth`, `licenses`, `host-proxy`, `bridge`, `version`, `help`, `completion`) needs a registered project. Outside one, Clawker fails with an error that points you to `clawker init` or `clawker project register`.
 </Note>
 
 ### Customizing Your Config
