@@ -23,7 +23,7 @@ We do not inherit Docker's full threat model. If Docker allows a command, Clawke
 
 ### Project
 
-A project is defined by `.clawker.yaml` and registered in the project registry (`registry.yaml` in the data dir, e.g. `~/.local/share/clawker/registry.yaml`). Every Clawker command requires project context, resolved via longest-prefix path matching against the registry.
+A project is a directory registered in the project registry (`registry.yaml` in the data dir, e.g. `~/.local/share/clawker/registry.yaml`). Its configuration is its own `.clawker.yaml` merged over the user-level `clawker.yaml` in the config dir. A project with no config file of its own runs on the user-level file alone and uses the shared global images (`clawker:<tag>`). Project context is resolved via longest-prefix path matching against the registry. The root command requires it for every command except the host-level ones marked `cmdutil.AnnotationRunsAnywhere` (`init`, `project`, `settings`, `controlplane`, `firewall`, `monitor`, `bundle`, `alias`, `plugin`, `auth`, `licenses`, `host-proxy`, `bridge`, `version`, help, completion, and user aliases).
 
 **Configuration precedence** (highest to lowest):
 1. CLI flags
