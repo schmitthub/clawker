@@ -30,8 +30,7 @@ type ValueEditor[M valueEditor[M]] struct {
 
 // NewFieldEditor wraps a built-in editor, for use in a [BrowserField.Editor] factory.
 func NewFieldEditor[M valueEditor[M]](editor M) *ValueEditor[M] {
-	// model is promoted from boxed[M]; Go 1.27 allows a promoted field as a
-	// literal key, and the modernize embedlit check requires this form.
+	// model is a promoted field: https://go.dev/ref/spec#Composite_literals
 	return &ValueEditor[M]{model: editor}
 }
 

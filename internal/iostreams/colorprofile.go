@@ -31,7 +31,7 @@ func downsample(p colorprofile.Profile, str string) string {
 	var buf bytes.Buffer
 	w := colorprofile.Writer{Forward: &buf, Profile: p}
 	if _, err := w.WriteString(str); err != nil {
-		return str // a bytes.Buffer write does not fail; an invalid profile leaves str as rendered
+		return str // best effort: keep the rendered text
 	}
 	return buf.String()
 }

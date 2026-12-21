@@ -135,8 +135,7 @@ func TestIsTab(t *testing.T) {
 	assert.False(t, IsTab(otherMsg))
 }
 
-// Key message builders for tests. They assign fields so that a test does not
-// write a partial tea.KeyPressMsg literal.
+// Key message builders for tests.
 
 // keyCode builds a key press for a special key such as tea.KeyEnter.
 func keyCode(code rune) tea.KeyPressMsg {

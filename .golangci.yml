@@ -160,8 +160,8 @@ linters:
     inamedparam:
       skip-single-param: true
     ireturn:
-      # The defaults, plus tea.Model: Bubble Tea's Model interface declares
-      # Update(Msg) (Model, Cmd), so the root adapter must return it.
+      # The defaults, plus tea.Model, which a Bubble Tea root model returns:
+      # https://pkg.go.dev/charm.land/bubbletea/v2#Model
       allow:
         - anon
         - error
