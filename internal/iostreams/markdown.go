@@ -1,10 +1,9 @@
 package iostreams
 
 import (
-	"github.com/charmbracelet/glamour"
-	"github.com/charmbracelet/glamour/ansi"
-	"github.com/charmbracelet/glamour/styles"
-	"github.com/muesli/termenv"
+	"charm.land/glamour/v2"
+	"charm.land/glamour/v2/ansi"
+	"charm.land/glamour/v2/styles"
 )
 
 // markdownWrapWidth caps rendered markdown at a readable prose width so wide
@@ -16,8 +15,8 @@ const markdownWrapWidth = 80
 // default document margin and block padding so short snippets (changelog
 // teasers, help bodies) render inline without the page-document look glamour
 // uses by default. Color profile and dark/light theme follow this IOStreams'
-// own capability detection rather than glamour's global termenv probe, so the
-// SetColorEnabled test override and NO_COLOR are honored.
+// own capability detection, so the SetColorEnabled test override and NO_COLOR
+// are honored.
 //
 // Rendering is best-effort: on any error the raw input is returned unchanged so
 // callers always have printable text.
@@ -25,7 +24,6 @@ func (s *IOStreams) RenderMarkdown(body string) string {
 	width := min(s.TerminalWidth(), markdownWrapWidth)
 	r, err := glamour.NewTermRenderer(
 		glamour.WithStyles(compactMarkdownStyle(s.TerminalTheme(), s.ColorEnabled())),
-		glamour.WithColorProfile(s.markdownColorProfile()),
 		// Wrap on word boundaries at the readable width (terminal width, capped
 		// to markdownWrapWidth) using glamour's own wrapper. glamour right-pads
 		// wrapped lines out to the wrap width with fill spaces; that fill is
@@ -39,24 +37,8 @@ func (s *IOStreams) RenderMarkdown(body string) string {
 	if err != nil {
 		return body
 	}
-	return out
-}
-
-// markdownColorProfile maps this IOStreams' color capabilities to a termenv
-// profile for glamour. A disabled color scheme (NO_COLOR, non-TTY, explicit
-// override) collapses to Ascii so the rendered output carries structure but no
-// escape codes.
-func (s *IOStreams) markdownColorProfile() termenv.Profile {
-	switch {
-	case !s.ColorEnabled():
-		return termenv.Ascii
-	case s.IsTrueColorSupported():
-		return termenv.TrueColor
-	case s.Is256ColorSupported():
-		return termenv.ANSI256
-	default:
-		return termenv.ANSI
-	}
+	// glamour v2 always renders 24-bit color; convert to this terminal's profile.
+	return downsample(s.ColorProfile(), out)
 }
 
 // compactMarkdownStyle derives a margin-free variant of a glamour built-in
@@ -91,16 +73,6 @@ func compactMarkdownStyle(theme string, colorEnabled bool) ansi.StyleConfig {
 	cfg.H4.Prefix = ""
 	cfg.H5.Prefix = ""
 	cfg.H6.Prefix = ""
-
-	// Blockquote: glamour v1 reserves Indent columns (1) when wrapping quote
-	// content but then prefixes each line with the two-column "│ " token and
-	// repeats the token Indent times, so full-width lines overflow by one
-	// column and the trailing reflow orphans their last word onto a bare,
-	// unprefixed line. A single-column token makes the reserved width match
-	// the rendered width exactly. "▌" occupies the left half of its cell, so
-	// the quote bar keeps a visual gap without costing a second column.
-	blockQuoteToken := "▌"
-	cfg.BlockQuote.IndentToken = &blockQuoteToken
 
 	// Inline code: the built-in style pads with a leading/trailing space and a
 	// background block, which renders as stray spaces around each `code` span.

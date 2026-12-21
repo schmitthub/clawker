@@ -1,8 +1,8 @@
 package tui
 
 import (
-	"github.com/charmbracelet/bubbles/key"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/key"
+	tea "charm.land/bubbletea/v2"
 )
 
 // KeyMap defines common key bindings used across TUI components.
@@ -60,49 +60,55 @@ func DefaultKeyMap() KeyMap {
 	}
 }
 
+// keyCtrlC is the msg.String() value of the interrupt key.
+const keyCtrlC = "ctrl+c"
+
+// keyBackspace is the msg.String() value of the backspace key.
+const keyBackspace = "backspace"
+
 // Key matching helpers for use in Update functions.
 
 // IsQuit returns true if the key message matches quit keys.
-func IsQuit(msg tea.KeyMsg) bool {
+func IsQuit(msg tea.KeyPressMsg) bool {
 	return key.Matches(msg, DefaultKeyMap().Quit)
 }
 
 // IsUp returns true if the key message matches up navigation keys.
-func IsUp(msg tea.KeyMsg) bool {
+func IsUp(msg tea.KeyPressMsg) bool {
 	return key.Matches(msg, DefaultKeyMap().Up)
 }
 
 // IsDown returns true if the key message matches down navigation keys.
-func IsDown(msg tea.KeyMsg) bool {
+func IsDown(msg tea.KeyPressMsg) bool {
 	return key.Matches(msg, DefaultKeyMap().Down)
 }
 
 // IsLeft returns true if the key message matches left navigation keys.
-func IsLeft(msg tea.KeyMsg) bool {
+func IsLeft(msg tea.KeyPressMsg) bool {
 	return key.Matches(msg, DefaultKeyMap().Left)
 }
 
 // IsRight returns true if the key message matches right navigation keys.
-func IsRight(msg tea.KeyMsg) bool {
+func IsRight(msg tea.KeyPressMsg) bool {
 	return key.Matches(msg, DefaultKeyMap().Right)
 }
 
 // IsEnter returns true if the key message matches enter key.
-func IsEnter(msg tea.KeyMsg) bool {
+func IsEnter(msg tea.KeyPressMsg) bool {
 	return key.Matches(msg, DefaultKeyMap().Enter)
 }
 
 // IsEscape returns true if the key message matches escape key.
-func IsEscape(msg tea.KeyMsg) bool {
+func IsEscape(msg tea.KeyPressMsg) bool {
 	return key.Matches(msg, DefaultKeyMap().Escape)
 }
 
 // IsHelp returns true if the key message matches help key.
-func IsHelp(msg tea.KeyMsg) bool {
+func IsHelp(msg tea.KeyPressMsg) bool {
 	return key.Matches(msg, DefaultKeyMap().Help)
 }
 
 // IsTab returns true if the key message matches tab key.
-func IsTab(msg tea.KeyMsg) bool {
+func IsTab(msg tea.KeyPressMsg) bool {
 	return key.Matches(msg, DefaultKeyMap().Tab)
 }

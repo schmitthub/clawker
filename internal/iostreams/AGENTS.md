@@ -53,7 +53,9 @@ All return unmodified string when disabled. Icons: Unicode+color or ASCII fallba
 
 **TTY**: `IsInputTTY()`, `IsStdoutTTY()`, `IsStderrTTY()`, `IsInteractive()` (stdin+stdout), `CanPrompt()` (interactive AND not NeverPrompt)
 
-**Color**: `ColorEnabled()`, `SetColorEnabled(bool)`, `Is256ColorSupported()`, `IsTrueColorSupported()`, `ColorScheme()`, `DetectTerminalTheme()`, `TerminalTheme()` ("light"/"dark"/"none")
+**Color**: `ColorEnabled()`, `SetColorEnabled(bool)`, `Is256ColorSupported()`, `IsTrueColorSupported()`, `ColorProfile()`, `ColorScheme()`, `DetectTerminalTheme()`, `TerminalTheme()` ("light"/"dark"/"none")
+
+**Color conversion**: Lip Gloss v2 and glamour v2 always render 24-bit color; there is no global renderer. `ColorProfile()` maps this IOStreams' detection to a `colorprofile.Profile` (`NoTTY` when color is disabled). `ColorScheme` methods, `RenderStyledTable`, and `RenderMarkdown` convert their output to that profile. A package-level style rendered directly (`iostreams.PanelStyle.Render`) is not converted: use it only inside a Bubble Tea view (Bubble Tea converts) or behind a color-enabled check. `NewColorScheme(enabled, theme)` gives 24-bit output; `ios.ColorScheme()` sets the terminal's profile.
 
 **Terminal Size**: `TerminalWidth()` (default 80)
 
@@ -189,4 +191,4 @@ Lipgloss-based pure functions for composing visual output:
 
 ## Import Boundary
 
-Canonical source for all visual styling. Can import: `lipgloss`, `lipgloss/table`, `glamour` (+ `glamour/ansi`, `glamour/styles`, `muesli/termenv` for `RenderMarkdown`), `internal/text`, `internal/term/mocks`, stdlib. Cannot import: `bubbletea`, `bubbles`, `internal/tui`, `internal/logger`, `rs/zerolog`. Only `internal/iostreams` imports `lipgloss` and `lipgloss/table`; `glamour` (which wraps lipgloss) is allowed here for the same reason — it is a CLI-output renderer, not interactive TUI. The `internal/term/mocks` import provides `FakeTerm` for the `Test()` constructor.
+Canonical source for all visual styling. Charm modules are the v2 generation at `charm.land/<name>/v2`. Can import: `lipgloss`, `lipgloss/table`, `glamour` (+ `glamour/ansi`, `glamour/styles`), `charmbracelet/colorprofile`, `internal/text`, `internal/term/mocks`, stdlib. Cannot import: `bubbletea`, `bubbles`, `internal/tui`, `internal/logger`, `rs/zerolog`. Only `internal/iostreams` imports `lipgloss` and `lipgloss/table`; `glamour` (which wraps lipgloss) is allowed here for the same reason — it is a CLI-output renderer, not interactive TUI. The `internal/term/mocks` import provides `FakeTerm` for the `Test()` constructor.

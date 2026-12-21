@@ -271,16 +271,11 @@ func Edit[T storage.Schema](ios *iostreams.IOStreams, store *storage.Store[T], o
 		return Result{}, err
 	}
 
-	finalModel, err := tui.RunProgram(ios, model, tui.WithAltScreen(true))
-	if err != nil {
+	if err = tui.RunProgram(ios, model, tui.WithAltScreen(true)); err != nil {
 		return Result{}, fmt.Errorf("running field editor: %w", err)
 	}
 
-	browser, ok := finalModel.(*tui.FieldBrowserModel)
-	if !ok {
-		return Result{}, fmt.Errorf("unexpected model type from TUI: %T", finalModel)
-	}
-	br := browser.Result()
+	br := model.Result()
 	return Result{
 		Saved:      br.Saved,
 		Cancelled:  br.Cancelled,

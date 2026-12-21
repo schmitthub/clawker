@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/schmitthub/clawker/internal/iostreams"
 	"github.com/schmitthub/clawker/internal/text"
@@ -125,7 +125,7 @@ func (m ListModel) Update(msg tea.Msg) (ListModel, tea.Cmd) {
 	}
 
 	switch msg := msg.(type) {
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		switch {
 		case IsUp(msg):
 			m = m.SelectPrev()
@@ -146,7 +146,7 @@ func (m ListModel) Update(msg tea.Msg) (ListModel, tea.Cmd) {
 }
 
 // keyMatches checks if a key message matches a specific key string.
-func keyMatches(msg tea.KeyMsg, k string) bool {
+func keyMatches(msg tea.KeyPressMsg, k string) bool {
 	return msg.String() == k
 }
 

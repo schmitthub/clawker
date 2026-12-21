@@ -3,7 +3,8 @@ package iostreams
 import (
 	"fmt"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
 )
 
 // ColorScheme provides terminal color formatting using local styles.
@@ -11,11 +12,13 @@ import (
 type ColorScheme struct {
 	enabled bool
 	theme   string // "light", "dark", "none"
+	profile colorprofile.Profile
 }
 
 // NewColorScheme creates a new ColorScheme.
 // If enabled is false, all color methods return unmodified strings.
 // Theme can be "light", "dark", or "none" (affects some color choices).
+// Output is 24-bit color; IOStreams.ColorScheme sets the terminal's profile.
 func NewColorScheme(enabled bool, theme string) *ColorScheme {
 	if theme == "" {
 		theme = "dark" // Default to dark theme
@@ -23,6 +26,7 @@ func NewColorScheme(enabled bool, theme string) *ColorScheme {
 	return &ColorScheme{
 		enabled: enabled,
 		theme:   theme,
+		profile: colorprofile.TrueColor,
 	}
 }
 
@@ -49,7 +53,7 @@ func (cs *ColorScheme) render(style lipgloss.Style, s string) string {
 	if !cs.enabled {
 		return s
 	}
-	return style.Render(s)
+	return downsample(cs.profile, style.Render(s))
 }
 
 // --- Concrete colors — specific visual effects ---

@@ -3,8 +3,8 @@ package tui
 import (
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textarea"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textarea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/schmitthub/clawker/internal/iostreams"
 )
@@ -86,7 +86,7 @@ func (m TextareaEditorModel) Update(msg tea.Msg) (TextareaEditorModel, tea.Cmd) 
 		m.ta.SetHeight(maxH)
 		return m, nil
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		// Any key clears the previous error so it doesn't linger.
 		m.errMsg = ""
 

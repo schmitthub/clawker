@@ -3,7 +3,7 @@ package tui
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -36,15 +36,15 @@ func TestIsQuit(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(tt.key)}
+			msg := keyText(tt.key)
 			if tt.key == "ctrl+c" {
-				msg = tea.KeyMsg{Type: tea.KeyCtrlC}
+				msg = keyCtrl('c')
 			} else if tt.key == "enter" {
-				msg = tea.KeyMsg{Type: tea.KeyEnter}
+				msg = keyCode(tea.KeyEnter)
 			} else if tt.key == "q" {
-				msg = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}}
+				msg = keyRune('q')
 			} else if tt.key == "a" {
-				msg = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}}
+				msg = keyRune('a')
 			}
 			assert.Equal(t, tt.isQuit, IsQuit(msg))
 		})
@@ -64,13 +64,13 @@ func TestIsUp(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var msg tea.KeyMsg
+			var msg tea.KeyPressMsg
 			if tt.key == "up" {
-				msg = tea.KeyMsg{Type: tea.KeyUp}
+				msg = keyCode(tea.KeyUp)
 			} else if tt.key == "k" {
-				msg = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'k'}}
+				msg = keyRune('k')
 			} else {
-				msg = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(tt.key)}
+				msg = keyText(tt.key)
 			}
 			assert.Equal(t, tt.isUp, IsUp(msg))
 		})
@@ -90,13 +90,13 @@ func TestIsDown(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var msg tea.KeyMsg
+			var msg tea.KeyPressMsg
 			if tt.key == "down" {
-				msg = tea.KeyMsg{Type: tea.KeyDown}
+				msg = keyCode(tea.KeyDown)
 			} else if tt.key == "j" {
-				msg = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'j'}}
+				msg = keyRune('j')
 			} else {
-				msg = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(tt.key)}
+				msg = keyText(tt.key)
 			}
 			assert.Equal(t, tt.isDown, IsDown(msg))
 		})
@@ -104,33 +104,64 @@ func TestIsDown(t *testing.T) {
 }
 
 func TestIsEnter(t *testing.T) {
-	enterMsg := tea.KeyMsg{Type: tea.KeyEnter}
-	otherMsg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}}
+	enterMsg := keyCode(tea.KeyEnter)
+	otherMsg := keyRune('a')
 
 	assert.True(t, IsEnter(enterMsg))
 	assert.False(t, IsEnter(otherMsg))
 }
 
 func TestIsEscape(t *testing.T) {
-	escMsg := tea.KeyMsg{Type: tea.KeyEsc}
-	otherMsg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}}
+	escMsg := keyCode(tea.KeyEsc)
+	otherMsg := keyRune('a')
 
 	assert.True(t, IsEscape(escMsg))
 	assert.False(t, IsEscape(otherMsg))
 }
 
 func TestIsHelp(t *testing.T) {
-	helpMsg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'?'}}
-	otherMsg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}}
+	helpMsg := keyRune('?')
+	otherMsg := keyRune('a')
 
 	assert.True(t, IsHelp(helpMsg))
 	assert.False(t, IsHelp(otherMsg))
 }
 
 func TestIsTab(t *testing.T) {
-	tabMsg := tea.KeyMsg{Type: tea.KeyTab}
-	otherMsg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}}
+	tabMsg := keyCode(tea.KeyTab)
+	otherMsg := keyRune('a')
 
 	assert.True(t, IsTab(tabMsg))
 	assert.False(t, IsTab(otherMsg))
+}
+
+// Key message builders for tests. They assign fields so that a test does not
+// write a partial tea.KeyPressMsg literal.
+
+// keyCode builds a key press for a special key such as tea.KeyEnter.
+func keyCode(code rune) tea.KeyPressMsg {
+	var k tea.KeyPressMsg
+	k.Code = code
+	return k
+}
+
+// keyRune builds a key press for a printable character.
+func keyRune(r rune) tea.KeyPressMsg {
+	k := keyCode(r)
+	k.Text = string(r)
+	return k
+}
+
+// keyCtrl builds a ctrl+<r> key press.
+func keyCtrl(r rune) tea.KeyPressMsg {
+	k := keyCode(r)
+	k.Mod = tea.ModCtrl
+	return k
+}
+
+// keyText builds a key press that carries only text.
+func keyText(s string) tea.KeyPressMsg {
+	var k tea.KeyPressMsg
+	k.Text = s
+	return k
 }

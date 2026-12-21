@@ -3,7 +3,7 @@ package tui
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -17,16 +17,16 @@ func TestListEditor_AddItem(t *testing.T) {
 	m := NewListEditor("packages", "git")
 
 	// Press 'a' to start adding.
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m, _ = m.Update(keyRune('a'))
 	assert.Equal(t, listAdding, m.state)
 
 	// Type "curl".
 	for _, r := range "curl" {
-		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m, _ = m.Update(keyRune(r))
 	}
 
 	// Press Enter to confirm.
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m, _ = m.Update(keyCode(tea.KeyEnter))
 	assert.Equal(t, listBrowsing, m.state)
 	assert.Equal(t, []string{"git", "curl"}, m.items)
 }
@@ -35,12 +35,12 @@ func TestListEditor_EditItem(t *testing.T) {
 	m := NewListEditor("packages", "git, curl")
 
 	// Press 'e' to edit first item.
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}})
+	m, _ = m.Update(keyRune('e'))
 	assert.Equal(t, listEditing, m.state)
 
 	// Clear and type "wget".
 	m.input.SetValue("wget")
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m, _ = m.Update(keyCode(tea.KeyEnter))
 
 	assert.Equal(t, listBrowsing, m.state)
 	assert.Equal(t, "wget", m.items[0])
@@ -50,7 +50,7 @@ func TestListEditor_DeleteItem(t *testing.T) {
 	m := NewListEditor("packages", "git, curl, ripgrep")
 
 	// Delete first item.
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'d'}})
+	m, _ = m.Update(keyRune('d'))
 	assert.Equal(t, []string{"curl", "ripgrep"}, m.items)
 }
 
@@ -58,45 +58,45 @@ func TestListEditor_NavigateUpDown(t *testing.T) {
 	m := NewListEditor("packages", "a, b, c")
 	assert.Equal(t, 0, m.cursor)
 
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	m, _ = m.Update(keyCode(tea.KeyDown))
 	assert.Equal(t, 1, m.cursor)
 
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyUp})
+	m, _ = m.Update(keyCode(tea.KeyUp))
 	assert.Equal(t, 0, m.cursor)
 
 	// Can't go above 0.
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyUp})
+	m, _ = m.Update(keyCode(tea.KeyUp))
 	assert.Equal(t, 0, m.cursor)
 }
 
 func TestListEditor_EnterConfirms(t *testing.T) {
 	m := NewListEditor("packages", "git")
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m, _ = m.Update(keyCode(tea.KeyEnter))
 	assert.True(t, m.IsConfirmed())
 	assert.Equal(t, "git", m.Value())
 }
 
 func TestListEditor_EscCancels(t *testing.T) {
 	m := NewListEditor("packages", "git")
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	m, _ = m.Update(keyCode(tea.KeyEsc))
 	assert.True(t, m.IsCancelled())
 	assert.False(t, m.IsConfirmed())
 }
 
 func TestListEditor_EscFromEditReturnsToBrowse(t *testing.T) {
 	m := NewListEditor("packages", "git")
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}})
+	m, _ = m.Update(keyRune('e'))
 	require.Equal(t, listEditing, m.state)
 
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	m, _ = m.Update(keyCode(tea.KeyEsc))
 	assert.Equal(t, listBrowsing, m.state)
 	assert.Equal(t, "git", m.items[0]) // unchanged
 }
 
 func TestListEditor_DeleteLastItemClampsCursor(t *testing.T) {
 	m := NewListEditor("packages", "a, b")
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown}) // cursor = 1
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'d'}})
+	m, _ = m.Update(keyCode(tea.KeyDown)) // cursor = 1
+	m, _ = m.Update(keyRune('d'))
 	assert.Equal(t, 0, m.cursor) // clamped to 0
 	assert.Equal(t, []string{"a"}, m.items)
 }

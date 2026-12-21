@@ -56,8 +56,8 @@ type Field struct {
 
 	// Editor is a custom editor factory provided by domain adapters.
 	// When non-nil, the field browser uses it instead of the default kind-based
-	// editor dispatch. The returned value must satisfy [tui.FieldEditor].
-	// Using any preserves the storeui → tui import boundary.
+	// editor dispatch. The returned value must satisfy [tui.FieldEditor];
+	// tui.NewFieldEditor wraps a built-in editor. Using any preserves the storeui → tui import boundary.
 	Editor func(label, value string) any
 }
 

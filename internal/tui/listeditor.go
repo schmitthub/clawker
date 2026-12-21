@@ -3,8 +3,8 @@ package tui
 import (
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/schmitthub/clawker/internal/iostreams"
 	"github.com/schmitthub/clawker/internal/text"
@@ -50,6 +50,9 @@ func WithListValidator(fn func(string) error) ListEditorOption {
 	}
 }
 
+// defaultEditorInputWidth is the text input width before the first resize.
+const defaultEditorInputWidth = 60
+
 // NewListEditor creates a list editor from a label and comma-separated value.
 func NewListEditor(label string, value string, opts ...ListEditorOption) ListEditorModel {
 	var items []string
@@ -64,7 +67,7 @@ func NewListEditor(label string, value string, opts ...ListEditorOption) ListEdi
 
 	ti := textinput.New()
 	ti.Focus()
-	ti.Width = 60
+	ti.SetWidth(defaultEditorInputWidth)
 
 	le := ListEditorModel{
 		label: label,
@@ -94,7 +97,7 @@ func (m ListEditorModel) Update(msg tea.Msg) (ListEditorModel, tea.Cmd) {
 		if inputWidth < 1 {
 			inputWidth = 1
 		}
-		m.input.Width = inputWidth
+		m.input.SetWidth(inputWidth)
 		return m, nil
 	}
 
@@ -109,7 +112,7 @@ func (m ListEditorModel) Update(msg tea.Msg) (ListEditorModel, tea.Cmd) {
 
 func (m ListEditorModel) updateBrowsing(msg tea.Msg) (ListEditorModel, tea.Cmd) {
 	switch msg := msg.(type) {
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		// Any key clears the previous error so it doesn't linger.
 		m.errMsg = ""
 
@@ -125,7 +128,7 @@ func (m ListEditorModel) updateBrowsing(msg tea.Msg) (ListEditorModel, tea.Cmd) 
 			m.confirmed = true
 			return m, nil
 
-		case IsEscape(msg), msg.String() == "ctrl+c":
+		case IsEscape(msg), msg.String() == keyCtrlC:
 			m.cancelled = true
 			return m, nil
 
@@ -152,7 +155,7 @@ func (m ListEditorModel) updateBrowsing(msg tea.Msg) (ListEditorModel, tea.Cmd) 
 			m.input.SetValue("")
 			return m, textinput.Blink
 
-		case msg.String() == "d", msg.String() == "backspace":
+		case msg.String() == "d", msg.String() == keyBackspace:
 			if len(m.items) > 0 {
 				m.items = append(m.items[:m.cursor], m.items[m.cursor+1:]...)
 				if m.cursor >= len(m.items) && m.cursor > 0 {
@@ -166,7 +169,7 @@ func (m ListEditorModel) updateBrowsing(msg tea.Msg) (ListEditorModel, tea.Cmd) 
 
 func (m ListEditorModel) updateEditing(msg tea.Msg) (ListEditorModel, tea.Cmd) {
 	switch msg := msg.(type) {
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		switch {
 		case IsEnter(msg):
 			val := strings.TrimSpace(m.input.Value())

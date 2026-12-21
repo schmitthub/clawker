@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/schmitthub/clawker/internal/iostreams"
 	"github.com/schmitthub/clawker/internal/text"
@@ -141,7 +141,7 @@ type browserTab struct {
 // FieldBrowserModel — the BubbleTea model
 // ---------------------------------------------------------------------------
 
-var _ tea.Model = (*FieldBrowserModel)(nil)
+var _ Model = (*FieldBrowserModel)(nil)
 
 // FieldBrowserModel is a generic tabbed field browser/editor.
 // It knows nothing about stores, reflection, or config schemas.
@@ -324,16 +324,15 @@ func (m *FieldBrowserModel) Init() tea.Cmd {
 	return nil
 }
 
-func (m *FieldBrowserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	switch msg := msg.(type) {
-	case tea.WindowSizeMsg:
-		m.width = msg.Width
-		m.height = msg.Height
+func (m *FieldBrowserModel) Update(msg tea.Msg) tea.Cmd {
+	if size, ok := msg.(tea.WindowSizeMsg); ok {
+		m.width = size.Width
+		m.height = size.Height
 		// Forward resize to active editor so it can adjust its dimensions.
 		if m.state == bsStateEdit {
 			return m.updateEdit(msg)
 		}
-		return m, nil
+		return nil
 	}
 
 	switch m.state {
@@ -346,76 +345,61 @@ func (m *FieldBrowserModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case bsStatePickLayerDelete:
 		return m.updatePickLayerDelete(msg)
 	}
-	return m, nil
+	return nil
 }
 
-func (m *FieldBrowserModel) updateBrowse(msg tea.Msg) (tea.Model, tea.Cmd) {
-	switch msg := msg.(type) {
-	case tea.KeyMsg:
-		switch {
-		case IsQuit(msg), IsEscape(msg):
-			m.cancelled = true
-			return m, tea.Quit
-
-		case IsEnter(msg):
-			if m.activeTab >= len(m.tabs) {
-				return m, nil
-			}
-			rows := m.tabs[m.activeTab].rows
-			if m.activeRow >= len(rows) || rows[m.activeRow].isHeading {
-				return m, nil
-			}
-			f := rows[m.activeRow].field
-			if f.ReadOnly {
-				return m, nil
-			}
-			return m, m.enterEditState(rows[m.activeRow].fieldIdx)
-
-		case msg.Type == tea.KeyRunes && string(msg.Runes) == "d":
-			if m.onFieldDeleted == nil {
-				return m, nil
-			}
-			if m.activeTab >= len(m.tabs) {
-				return m, nil
-			}
-			rows := m.tabs[m.activeTab].rows
-			if m.activeRow >= len(rows) || rows[m.activeRow].isHeading {
-				return m, nil
-			}
-			f := rows[m.activeRow].field
-			if f.ReadOnly {
-				return m, nil
-			}
-			return m, m.enterDeletePickLayer(f.Path)
-
-		case IsLeft(msg):
-			if len(m.tabs) > 1 {
-				m.activeTab = (m.activeTab - 1 + len(m.tabs)) % len(m.tabs)
-				m.activeRow = m.firstFieldRow(m.activeTab)
-				m.scrollOff = 0
-			}
-			return m, nil
-
-		case IsRight(msg), IsTab(msg):
-			if len(m.tabs) > 1 {
-				m.activeTab = (m.activeTab + 1) % len(m.tabs)
-				m.activeRow = m.firstFieldRow(m.activeTab)
-				m.scrollOff = 0
-			}
-			return m, nil
-
-		case IsDown(msg):
-			m.activeRow = m.nextFieldRow()
-			m.ensureVisible()
-			return m, nil
-
-		case IsUp(msg):
-			m.activeRow = m.prevFieldRow()
-			m.ensureVisible()
-			return m, nil
-		}
+func (m *FieldBrowserModel) updateBrowse(msg tea.Msg) tea.Cmd {
+	key, ok := msg.(tea.KeyPressMsg)
+	if !ok {
+		return nil
 	}
-	return m, nil
+
+	switch {
+	case IsQuit(key), IsEscape(key):
+		m.cancelled = true
+		return tea.Quit
+	case IsEnter(key):
+		if row, editable := m.editableRow(); editable {
+			return m.enterEditState(row.fieldIdx)
+		}
+	case key.String() == "d":
+		if row, editable := m.editableRow(); editable && m.onFieldDeleted != nil {
+			return m.enterDeletePickLayer(row.field.Path)
+		}
+	case IsLeft(key):
+		m.switchTab(-1)
+	case IsRight(key), IsTab(key):
+		m.switchTab(1)
+	case IsDown(key):
+		m.activeRow = m.nextFieldRow()
+		m.ensureVisible()
+	case IsUp(key):
+		m.activeRow = m.prevFieldRow()
+		m.ensureVisible()
+	}
+	return nil
+}
+
+// editableRow returns the selected row when it holds a field that can change.
+func (m *FieldBrowserModel) editableRow() (browserRow, bool) {
+	if m.activeTab >= len(m.tabs) {
+		return browserRow{}, false
+	}
+	rows := m.tabs[m.activeTab].rows
+	if m.activeRow >= len(rows) || rows[m.activeRow].isHeading || rows[m.activeRow].field.ReadOnly {
+		return browserRow{}, false
+	}
+	return rows[m.activeRow], true
+}
+
+// switchTab moves delta tabs, wraps at the ends, and selects the first field.
+func (m *FieldBrowserModel) switchTab(delta int) {
+	if len(m.tabs) <= 1 {
+		return
+	}
+	m.activeTab = (m.activeTab + delta + len(m.tabs)) % len(m.tabs)
+	m.activeRow = m.firstFieldRow(m.activeTab)
+	m.scrollOff = 0
 }
 
 func (m *FieldBrowserModel) enterEditState(idx int) tea.Cmd {
@@ -438,10 +422,7 @@ func (m *FieldBrowserModel) enterEditState(idx int) tea.Cmd {
 		m.editKind = ekCustom
 		m.customEditor = editor
 		if m.width > 0 && m.height > 0 {
-			updated, _ := m.customEditor.Update(tea.WindowSizeMsg{Width: m.width, Height: m.height})
-			if fe, ok := updated.(FieldEditor); ok {
-				m.customEditor = fe
-			}
+			m.customEditor.Update(tea.WindowSizeMsg{Width: m.width, Height: m.height})
 		}
 		return m.customEditor.Init()
 	}
@@ -500,9 +481,7 @@ func (m *FieldBrowserModel) enterEditState(idx int) tea.Cmd {
 		}
 		m.kvEditor = NewKVEditor(f.Label, editVal, kvOpts...)
 		if m.width > 0 && m.height > 0 {
-			if updated, _ := m.kvEditor.Update(tea.WindowSizeMsg{Width: m.width, Height: m.height}); updated != nil {
-				m.kvEditor = updated.(KVEditorModel)
-			}
+			m.kvEditor, _ = m.kvEditor.Update(tea.WindowSizeMsg{Width: m.width, Height: m.height})
 		}
 		return m.kvEditor.Init()
 
@@ -536,102 +515,75 @@ func (m *FieldBrowserModel) enterEditState(idx int) tea.Cmd {
 	}
 }
 
-func (m *FieldBrowserModel) updateEdit(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m *FieldBrowserModel) updateEdit(msg tea.Msg) tea.Cmd {
 	if m.editIdx < 0 || m.editIdx >= len(m.fields) {
 		m.state = bsStateBrowse
-		return m, nil
+		return nil
 	}
 	f := m.fields[m.editIdx]
 
-	switch m.editKind {
-	case ekSelect:
-		if msg, ok := msg.(tea.KeyMsg); ok && IsEscape(msg) {
-			m.state = bsStateBrowse
-			return m, nil
-		}
-		var cmd tea.Cmd
-		m.selField, cmd = m.selField.Update(msg)
-		if m.selField.IsConfirmed() {
-			if err := m.validateBeforeSave(f, m.selField.Value()); err != nil {
-				return m, nil
-			}
-			return m, m.enterPickLayer(f.Path, m.selField.Value())
-		}
-		return m, fbFilterQuit(cmd)
-
-	case ekText:
-		if msg, ok := msg.(tea.KeyMsg); ok && IsEscape(msg) {
-			m.state = bsStateBrowse
-			return m, nil
-		}
-		var cmd tea.Cmd
-		m.textField, cmd = m.textField.Update(msg)
-		if m.textField.IsConfirmed() {
-			return m, m.enterPickLayer(f.Path, m.textField.Value())
-		}
-		return m, fbFilterQuit(cmd)
-
-	case ekList:
-		var cmd tea.Cmd
-		m.listEditor, cmd = m.listEditor.Update(msg)
-		if m.listEditor.IsConfirmed() {
-			return m, m.enterPickLayer(f.Path, m.listEditor.Value())
-		}
-		if m.listEditor.IsCancelled() {
-			m.state = bsStateBrowse
-			return m, nil
-		}
-		return m, cmd
-
-	case ekTextarea:
-		// Intercept Esc before delegating — matches ekSelect/ekText pattern.
-		// Prevents accidental cancellation from fragmented arrow-key escape
-		// sequences (e.g. holding left arrow generates rapid ESC [ D; read
-		// boundaries can split ESC from [D, delivering a standalone Esc).
-		if msg, ok := msg.(tea.KeyMsg); ok && IsEscape(msg) {
-			m.state = bsStateBrowse
-			return m, nil
-		}
-		var cmd tea.Cmd
-		m.taEditor, cmd = m.taEditor.Update(msg)
-		if m.taEditor.IsConfirmed() {
-			return m, m.enterPickLayer(f.Path, m.taEditor.Value())
-		}
-		return m, cmd
-
-	case ekKV:
-		updated, cmd := m.kvEditor.Update(msg)
-		if kv, ok := updated.(KVEditorModel); ok {
-			m.kvEditor = kv
-		}
-		if m.kvEditor.IsConfirmed() {
-			return m, m.enterPickLayer(f.Path, m.kvEditor.Value())
-		}
-		if m.kvEditor.IsCancelled() {
-			m.state = bsStateBrowse
-			return m, nil
-		}
-		return m, cmd
-
-	case ekCustom:
-		updated, cmd := m.customEditor.Update(msg)
-		if fe, ok := updated.(FieldEditor); ok {
-			m.customEditor = fe
-		}
-		if m.customEditor.IsConfirmed() {
-			if err := m.validateBeforeSave(f, m.customEditor.Value()); err != nil {
-				return m, nil
-			}
-			return m, m.enterPickLayer(f.Path, m.customEditor.Value())
-		}
-		if m.customEditor.IsCancelled() {
-			m.state = bsStateBrowse
-			return m, nil
-		}
-		return m, cmd
+	if m.browserCancelsEdit() && isEscapeKey(msg) {
+		m.state = bsStateBrowse
+		return nil
 	}
 
-	return m, nil
+	var cmd tea.Cmd
+	switch m.editKind {
+	case ekSelect:
+		m.selField, cmd = m.selField.Update(msg)
+		if m.selField.IsConfirmed() && m.validateBeforeSave(f, m.selField.Value()) != nil {
+			return nil
+		}
+		return m.finishEdit(f, m.selField.IsConfirmed(), false, m.selField.Value(), fbFilterQuit(cmd))
+	case ekText:
+		m.textField, cmd = m.textField.Update(msg)
+		return m.finishEdit(f, m.textField.IsConfirmed(), false, m.textField.Value(), fbFilterQuit(cmd))
+	case ekList:
+		m.listEditor, cmd = m.listEditor.Update(msg)
+		return m.finishEdit(f, m.listEditor.IsConfirmed(), m.listEditor.IsCancelled(), m.listEditor.Value(), cmd)
+	case ekTextarea:
+		m.taEditor, cmd = m.taEditor.Update(msg)
+		return m.finishEdit(f, m.taEditor.IsConfirmed(), false, m.taEditor.Value(), cmd)
+	case ekKV:
+		m.kvEditor, cmd = m.kvEditor.Update(msg)
+		return m.finishEdit(f, m.kvEditor.IsConfirmed(), m.kvEditor.IsCancelled(), m.kvEditor.Value(), cmd)
+	case ekCustom:
+		cmd = m.customEditor.Update(msg)
+		if m.customEditor.IsConfirmed() && m.validateBeforeSave(f, m.customEditor.Value()) != nil {
+			return nil
+		}
+		return m.finishEdit(f, m.customEditor.IsConfirmed(), m.customEditor.IsCancelled(), m.customEditor.Value(), cmd)
+	}
+
+	return nil
+}
+
+// browserCancelsEdit reports whether the browser handles Esc for the active
+// editor. The select, text and textarea editors get no Esc. For the textarea
+// this also prevents accidental cancellation from fragmented arrow-key escape
+// sequences (e.g. holding left arrow generates rapid ESC [ D; read boundaries
+// can split ESC from [D, delivering a standalone Esc).
+func (m *FieldBrowserModel) browserCancelsEdit() bool {
+	return m.editKind == ekSelect || m.editKind == ekText || m.editKind == ekTextarea
+}
+
+// finishEdit moves on after an editor update: to the layer picker when the
+// editor confirmed, back to browse when it cancelled, else it returns cmd.
+func (m *FieldBrowserModel) finishEdit(f BrowserField, confirmed, cancelled bool, value string, cmd tea.Cmd) tea.Cmd {
+	switch {
+	case confirmed:
+		return m.enterPickLayer(f.Path, value)
+	case cancelled:
+		m.state = bsStateBrowse
+		return nil
+	}
+	return cmd
+}
+
+// isEscapeKey reports whether msg is a press of the escape key.
+func isEscapeKey(msg tea.Msg) bool {
+	key, ok := msg.(tea.KeyPressMsg)
+	return ok && IsEscape(key)
 }
 
 // validateBeforeSave runs the field's Validator (if any) and stores the error
@@ -669,50 +621,62 @@ func (m *FieldBrowserModel) enterPickLayer(fieldPath, value string) tea.Cmd {
 	return nil
 }
 
-func (m *FieldBrowserModel) updatePickLayer(msg tea.Msg) (tea.Model, tea.Cmd) {
-	if msg, ok := msg.(tea.KeyMsg); ok && IsEscape(msg) {
+func (m *FieldBrowserModel) updatePickLayer(msg tea.Msg) tea.Cmd {
+	if isEscapeKey(msg) {
 		// Discard the edit, return to browse.
 		m.pendingPath = ""
 		m.pendingValue = ""
 		m.state = bsStateBrowse
-		return m, nil
+		return nil
 	}
 
 	var cmd tea.Cmd
 	m.layerField, cmd = m.layerField.Update(msg)
-	if m.layerField.IsConfirmed() {
-		idx := m.layerField.SelectedIndex()
-		// Persist via callback.
-		if m.onFieldSaved == nil {
-			m.lastSaveError = "save not available (no save handler configured)"
-			m.state = bsStateBrowse
-			return m, nil
-		}
-		if idx >= 0 && idx < len(m.layerTargets) {
-			if err := m.onFieldSaved(m.pendingPath, m.pendingValue, idx); err != nil {
-				m.lastSaveError = err.Error()
-				m.state = bsStateBrowse
-				return m, nil
-			}
-		}
-		if !m.refresh() {
-			// No refresh callback — update field value directly.
-			for i := range m.fields {
-				if m.fields[i].Path == m.pendingPath {
-					m.fields[i].Value = m.pendingValue
-					break
-				}
-			}
-		}
-		m.lastSaveError = "" // Clear any previous error on success.
-		m.saved = true
-		m.savedCount++
-		m.pendingPath = ""
-		m.pendingValue = ""
-		m.state = bsStateBrowse
-		return m, nil
+	if !m.layerField.IsConfirmed() {
+		return fbFilterQuit(cmd)
 	}
-	return m, fbFilterQuit(cmd)
+
+	// Persist via callback.
+	idx := m.layerField.SelectedIndex()
+	switch {
+	case m.onFieldSaved == nil:
+		m.failPending("save not available (no save handler configured)")
+	case idx < 0 || idx >= len(m.layerTargets):
+		m.commitPending()
+	default:
+		if err := m.onFieldSaved(m.pendingPath, m.pendingValue, idx); err != nil {
+			m.failPending(err.Error())
+			return nil
+		}
+		m.commitPending()
+	}
+	return nil
+}
+
+// failPending shows a save or delete error and returns to browse.
+func (m *FieldBrowserModel) failPending(message string) {
+	m.lastSaveError = message
+	m.state = bsStateBrowse
+}
+
+// commitPending records a successful save or delete of the pending field
+// (a delete has an empty pending value) and returns to browse.
+func (m *FieldBrowserModel) commitPending() {
+	if !m.refresh() {
+		// No refresh callback — update field value directly.
+		for i := range m.fields {
+			if m.fields[i].Path == m.pendingPath {
+				m.fields[i].Value = m.pendingValue
+				break
+			}
+		}
+	}
+	m.lastSaveError = "" // Clear any previous error on success.
+	m.saved = true
+	m.savedCount++
+	m.pendingPath = ""
+	m.pendingValue = ""
+	m.state = bsStateBrowse
 }
 
 // enterDeletePickLayer transitions to the layer picker for deleting a field.
@@ -735,46 +699,33 @@ func (m *FieldBrowserModel) enterDeletePickLayer(fieldPath string) tea.Cmd {
 	return nil
 }
 
-func (m *FieldBrowserModel) updatePickLayerDelete(msg tea.Msg) (tea.Model, tea.Cmd) {
-	if msg, ok := msg.(tea.KeyMsg); ok && IsEscape(msg) {
+func (m *FieldBrowserModel) updatePickLayerDelete(msg tea.Msg) tea.Cmd {
+	if isEscapeKey(msg) {
 		m.pendingPath = ""
 		m.state = bsStateBrowse
-		return m, nil
+		return nil
 	}
 
 	var cmd tea.Cmd
 	m.layerField, cmd = m.layerField.Update(msg)
-	if m.layerField.IsConfirmed() {
-		idx := m.layerField.SelectedIndex()
-		if m.onFieldDeleted == nil {
-			m.lastSaveError = "delete not available (no delete handler configured)"
-			m.state = bsStateBrowse
-			return m, nil
-		}
-		if idx >= 0 && idx < len(m.layerTargets) {
-			if err := m.onFieldDeleted(m.pendingPath, idx); err != nil {
-				m.lastSaveError = err.Error()
-				m.state = bsStateBrowse
-				return m, nil
-			}
-		}
-		if !m.refresh() {
-			// No refresh callback — clear field value directly.
-			for i := range m.fields {
-				if m.fields[i].Path == m.pendingPath {
-					m.fields[i].Value = ""
-					break
-				}
-			}
-		}
-		m.lastSaveError = ""
-		m.saved = true
-		m.savedCount++
-		m.pendingPath = ""
-		m.state = bsStateBrowse
-		return m, nil
+	if !m.layerField.IsConfirmed() {
+		return fbFilterQuit(cmd)
 	}
-	return m, fbFilterQuit(cmd)
+
+	idx := m.layerField.SelectedIndex()
+	switch {
+	case m.onFieldDeleted == nil:
+		m.failPending("delete not available (no delete handler configured)")
+	case idx < 0 || idx >= len(m.layerTargets):
+		m.commitPending()
+	default:
+		if err := m.onFieldDeleted(m.pendingPath, idx); err != nil {
+			m.failPending(err.Error())
+			return nil
+		}
+		m.commitPending()
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------------------

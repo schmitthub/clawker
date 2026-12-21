@@ -1,20 +1,55 @@
 package tui
 
-import tea "github.com/charmbracelet/bubbletea"
-
 // FieldEditor is the contract for custom field editors plugged into
 // [FieldBrowserModel] via the [BrowserField.Editor] factory.
 //
-// All built-in editors (ListEditorModel, TextareaEditorModel, KVEditorModel,
-// ItemListEditorModel) satisfy this interface. Domain adapters can implement
-// their own editors as well.
+// Update changes the receiver. The built-in editors have value semantics;
+// [NewFieldEditor] wraps one of them as a FieldEditor. Domain adapters can
+// implement their own editors as well.
 type FieldEditor interface {
-	tea.Model
+	Model
 	Value() string     // Edited value as a string (YAML for complex types).
 	IsConfirmed() bool // True when the user accepted the edit.
 	IsCancelled() bool // True when the user cancelled the edit.
 	Err() string       // Current validation error message, or "" if none.
 }
+
+// valueEditor is an editor with value semantics, such as [KVEditorModel].
+type valueEditor[M any] interface {
+	valueModel[M]
+	Value() string
+	IsConfirmed() bool
+	IsCancelled() bool
+	Err() string
+}
+
+// ValueEditor holds a value-semantics editor behind the [FieldEditor] contract.
+type ValueEditor[M valueEditor[M]] struct {
+	boxed[M]
+}
+
+// NewFieldEditor wraps a built-in editor, for use in a [BrowserField.Editor] factory.
+func NewFieldEditor[M valueEditor[M]](editor M) *ValueEditor[M] {
+	return &ValueEditor[M]{model: editor}
+}
+
+// Value returns the edited value.
+func (e *ValueEditor[M]) Value() string { return e.model.Value() }
+
+// IsConfirmed reports whether the user accepted the edit.
+func (e *ValueEditor[M]) IsConfirmed() bool { return e.model.IsConfirmed() }
+
+// IsCancelled reports whether the user cancelled the edit.
+func (e *ValueEditor[M]) IsCancelled() bool { return e.model.IsCancelled() }
+
+// Err returns the current validation error message.
+func (e *ValueEditor[M]) Err() string { return e.model.Err() }
+
+// Compile-time checks: the map and item list editors wrap as FieldEditor.
+var (
+	_ FieldEditor = (*ValueEditor[KVEditorModel])(nil)
+	_ FieldEditor = (*ValueEditor[ItemListEditorModel])(nil)
+)
 
 // StructFieldDef describes a single field within a struct, used by
 // [FormEditorModel] and [ItemListEditorModel] to display and edit

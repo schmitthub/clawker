@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -23,25 +23,25 @@ func TestSelectField_Navigation(t *testing.T) {
 	assert.Equal(t, 0, f.SelectedIndex())
 
 	// Move down through the list
-	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyDown})
+	f, _ = f.Update(keyCode(tea.KeyDown))
 	assert.Equal(t, 1, f.SelectedIndex())
 
-	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyDown})
+	f, _ = f.Update(keyCode(tea.KeyDown))
 	assert.Equal(t, 2, f.SelectedIndex())
 
 	// Move back up
-	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyUp})
+	f, _ = f.Update(keyCode(tea.KeyUp))
 	assert.Equal(t, 1, f.SelectedIndex())
 
-	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyUp})
+	f, _ = f.Update(keyCode(tea.KeyUp))
 	assert.Equal(t, 0, f.SelectedIndex())
 
 	// Wrap enabled by default: going up from 0 should wrap to last
-	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyUp})
+	f, _ = f.Update(keyCode(tea.KeyUp))
 	assert.Equal(t, 2, f.SelectedIndex())
 
 	// Wrap: going down from last should wrap to first
-	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyDown})
+	f, _ = f.Update(keyCode(tea.KeyDown))
 	assert.Equal(t, 0, f.SelectedIndex())
 }
 
@@ -52,11 +52,11 @@ func TestSelectField_Navigation_VimKeys(t *testing.T) {
 	}, 0)
 
 	// 'j' moves down (vim binding)
-	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'j'}})
+	f, _ = f.Update(keyRune('j'))
 	assert.Equal(t, 1, f.SelectedIndex())
 
 	// 'k' moves up (vim binding)
-	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'k'}})
+	f, _ = f.Update(keyRune('k'))
 	assert.Equal(t, 0, f.SelectedIndex())
 }
 
@@ -71,11 +71,11 @@ func TestSelectField_Confirm(t *testing.T) {
 	assert.False(t, f.IsConfirmed())
 
 	// Move to B and confirm
-	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyDown})
+	f, _ = f.Update(keyCode(tea.KeyDown))
 	assert.Equal(t, 1, f.SelectedIndex())
 
 	var cmd tea.Cmd
-	f, cmd = f.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	f, cmd = f.Update(keyCode(tea.KeyEnter))
 	assert.True(t, f.IsConfirmed())
 	assert.Equal(t, "B", f.Value())
 	require.NotNil(t, cmd, "Enter should return tea.Quit cmd")
@@ -92,11 +92,11 @@ func TestSelectField_Value(t *testing.T) {
 	assert.Equal(t, "Alpha", f.Value())
 
 	// Navigate to second option
-	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyDown})
+	f, _ = f.Update(keyCode(tea.KeyDown))
 	assert.Equal(t, "Beta", f.Value())
 
 	// Navigate to third option
-	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyDown})
+	f, _ = f.Update(keyCode(tea.KeyDown))
 	assert.Equal(t, "Gamma", f.Value())
 }
 
@@ -133,7 +133,7 @@ func TestSelectField_CtrlC(t *testing.T) {
 	}, 0)
 
 	var cmd tea.Cmd
-	f, cmd = f.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	f, cmd = f.Update(keyCtrl('c'))
 	assert.False(t, f.IsConfirmed(), "Ctrl+C should not confirm")
 	require.NotNil(t, cmd, "Ctrl+C should return tea.Quit cmd")
 }
@@ -147,7 +147,7 @@ func TestTextField_Input(t *testing.T) {
 
 	// Send individual rune key messages to type "hello"
 	for _, r := range "hello" {
-		f, _ = f.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		f, _ = f.Update(keyRune(r))
 	}
 
 	assert.Equal(t, "hello", f.Value())
@@ -171,12 +171,12 @@ func TestTextField_Validation(t *testing.T) {
 
 	// Type "ab" (too short)
 	for _, r := range "ab" {
-		f, _ = f.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		f, _ = f.Update(keyRune(r))
 	}
 
 	// Try to confirm — should fail validation
 	var cmd tea.Cmd
-	f, cmd = f.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	f, cmd = f.Update(keyCode(tea.KeyEnter))
 	assert.False(t, f.IsConfirmed(), "should not confirm with invalid input")
 	assert.Equal(t, "must be at least 3 characters", f.Err())
 	assert.Nil(t, cmd, "should return nil cmd on validation failure")
@@ -186,10 +186,10 @@ func TestTextField_Validation(t *testing.T) {
 	assert.Contains(t, view, "must be at least 3 characters")
 
 	// Type one more character to make it valid ("abc")
-	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'c'}})
+	f, _ = f.Update(keyRune('c'))
 
 	// Now confirm should succeed
-	f, cmd = f.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	f, cmd = f.Update(keyCode(tea.KeyEnter))
 	assert.True(t, f.IsConfirmed())
 	assert.Equal(t, "", f.Err(), "error should be cleared on successful confirm")
 	assert.Equal(t, "abc", f.Value())
@@ -201,29 +201,29 @@ func TestTextField_Required(t *testing.T) {
 
 	// Try to confirm with empty input
 	var cmd tea.Cmd
-	f, cmd = f.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	f, cmd = f.Update(keyCode(tea.KeyEnter))
 	assert.False(t, f.IsConfirmed(), "should not confirm empty required field")
 	assert.Equal(t, "This field is required", f.Err())
 	assert.Nil(t, cmd, "should return nil cmd on required validation failure")
 
 	// Whitespace-only should also fail
 	for _, r := range "   " {
-		f, _ = f.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		f, _ = f.Update(keyRune(r))
 	}
-	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	f, _ = f.Update(keyCode(tea.KeyEnter))
 	assert.False(t, f.IsConfirmed(), "whitespace-only should not pass required check")
 	assert.Equal(t, "This field is required", f.Err())
 
 	// Clear and type a real value
 	// Use backspace to clear whitespace
 	for i := 0; i < 3; i++ {
-		f, _ = f.Update(tea.KeyMsg{Type: tea.KeyBackspace})
+		f, _ = f.Update(keyCode(tea.KeyBackspace))
 	}
 	for _, r := range "valid" {
-		f, _ = f.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		f, _ = f.Update(keyRune(r))
 	}
 
-	f, cmd = f.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	f, cmd = f.Update(keyCode(tea.KeyEnter))
 	assert.True(t, f.IsConfirmed())
 	assert.Equal(t, "", f.Err())
 	assert.Equal(t, "valid", f.Value())
@@ -243,14 +243,14 @@ func TestTextField_Required_WithValidator(t *testing.T) {
 	)
 
 	// Empty input hits required check first
-	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	f, _ = f.Update(keyCode(tea.KeyEnter))
 	assert.Equal(t, "This field is required", f.Err())
 
 	// Type "bad" — passes required, fails validator
 	for _, r := range "bad" {
-		f, _ = f.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		f, _ = f.Update(keyRune(r))
 	}
-	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	f, _ = f.Update(keyCode(tea.KeyEnter))
 	assert.Equal(t, "invalid value", f.Err())
 	assert.False(t, f.IsConfirmed())
 }
@@ -266,7 +266,7 @@ func TestTextField_CtrlC(t *testing.T) {
 	f := NewTextField("name", "Enter name")
 
 	var cmd tea.Cmd
-	f, cmd = f.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	f, cmd = f.Update(keyCtrl('c'))
 	assert.False(t, f.IsConfirmed(), "Ctrl+C should not confirm")
 	require.NotNil(t, cmd, "Ctrl+C should return tea.Quit cmd")
 }
@@ -283,33 +283,33 @@ func TestConfirmField_Toggle(t *testing.T) {
 	assert.Equal(t, "yes", f.Value())
 
 	// Left key toggles to no
-	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyLeft})
+	f, _ = f.Update(keyCode(tea.KeyLeft))
 	assert.False(t, f.BoolValue())
 	assert.Equal(t, "no", f.Value())
 
 	// Right key toggles back to yes
-	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyRight})
+	f, _ = f.Update(keyCode(tea.KeyRight))
 	assert.True(t, f.BoolValue())
 	assert.Equal(t, "yes", f.Value())
 
 	// Tab also toggles
-	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyTab})
+	f, _ = f.Update(keyCode(tea.KeyTab))
 	assert.False(t, f.BoolValue())
 
 	// 'y' key sets to true directly
-	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
+	f, _ = f.Update(keyRune('y'))
 	assert.True(t, f.BoolValue())
 
 	// 'n' key sets to false directly
-	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
+	f, _ = f.Update(keyRune('n'))
 	assert.False(t, f.BoolValue())
 
 	// 'Y' (uppercase) also works
-	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'Y'}})
+	f, _ = f.Update(keyRune('Y'))
 	assert.True(t, f.BoolValue())
 
 	// 'N' (uppercase) also works
-	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'N'}})
+	f, _ = f.Update(keyRune('N'))
 	assert.False(t, f.BoolValue())
 }
 
@@ -334,13 +334,13 @@ func TestConfirmField_Confirm(t *testing.T) {
 	assert.False(t, f.IsConfirmed())
 
 	// Toggle to yes
-	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
+	f, _ = f.Update(keyRune('y'))
 	assert.True(t, f.BoolValue())
 	assert.False(t, f.IsConfirmed(), "toggling should not confirm")
 
 	// Press Enter to confirm
 	var cmd tea.Cmd
-	f, cmd = f.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	f, cmd = f.Update(keyCode(tea.KeyEnter))
 	assert.True(t, f.IsConfirmed())
 	assert.True(t, f.BoolValue())
 	require.NotNil(t, cmd, "Enter should return tea.Quit cmd")
@@ -359,7 +359,7 @@ func TestConfirmField_CtrlC(t *testing.T) {
 	f := NewConfirmField("confirm", "Are you sure?", true)
 
 	var cmd tea.Cmd
-	f, cmd = f.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	f, cmd = f.Update(keyCtrl('c'))
 	assert.False(t, f.IsConfirmed(), "Ctrl+C should not confirm")
 	require.NotNil(t, cmd, "Ctrl+C should return tea.Quit cmd")
 }
