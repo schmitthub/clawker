@@ -531,10 +531,7 @@ func (m *FieldBrowserModel) updateEdit(msg tea.Msg) tea.Cmd {
 	switch m.editKind {
 	case ekSelect:
 		m.selField, cmd = m.selField.Update(msg)
-		if m.selField.IsConfirmed() && m.validateBeforeSave(f, m.selField.Value()) != nil {
-			return nil
-		}
-		return m.finishEdit(f, m.selField.IsConfirmed(), false, m.selField.Value, fbFilterQuit(cmd))
+		return m.finishValidated(f, m.selField.IsConfirmed(), false, m.selField.Value, fbFilterQuit(cmd))
 	case ekText:
 		m.textField, cmd = m.textField.Update(msg)
 		return m.finishEdit(f, m.textField.IsConfirmed(), false, m.textField.Value, fbFilterQuit(cmd))
@@ -549,10 +546,8 @@ func (m *FieldBrowserModel) updateEdit(msg tea.Msg) tea.Cmd {
 		return m.finishEdit(f, m.kvEditor.IsConfirmed(), m.kvEditor.IsCancelled(), m.kvEditor.Value, cmd)
 	case ekCustom:
 		cmd = m.customEditor.Update(msg)
-		if m.customEditor.IsConfirmed() && m.validateBeforeSave(f, m.customEditor.Value()) != nil {
-			return nil
-		}
-		return m.finishEdit(f, m.customEditor.IsConfirmed(), m.customEditor.IsCancelled(), m.customEditor.Value, cmd)
+		ed := m.customEditor
+		return m.finishValidated(f, ed.IsConfirmed(), ed.IsCancelled(), ed.Value, cmd)
 	}
 
 	return nil
@@ -581,6 +576,22 @@ func (m *FieldBrowserModel) finishEdit(
 		return nil
 	}
 	return cmd
+}
+
+// finishValidated is finishEdit for the editors without their own validator
+// (select, custom): it reads a confirmed value once and runs the field's
+// Validator on it before the layer picker.
+func (m *FieldBrowserModel) finishValidated(
+	f BrowserField, confirmed, cancelled bool, value func() string, cmd tea.Cmd,
+) tea.Cmd {
+	if !confirmed {
+		return m.finishEdit(f, false, cancelled, value, cmd)
+	}
+	v := value()
+	if m.validateBeforeSave(f, v) != nil {
+		return nil
+	}
+	return m.finishEdit(f, true, cancelled, func() string { return v }, cmd)
 }
 
 // isEscapeKey reports whether msg is a press of the escape key.

@@ -585,3 +585,52 @@ func TestFieldBrowser_CustomEditorFromValueEditor(t *testing.T) {
 	assert.Equal(t, bsStateBrowse, m.state)
 	assert.NotContains(t, savedValue, "FOO")
 }
+
+// countingEditor is a FieldEditor that counts the calls to Value.
+type countingEditor struct {
+	confirmed, cancelled bool
+	valueReads           int
+}
+
+func (e *countingEditor) Init() tea.Cmd { return nil }
+
+func (e *countingEditor) Update(msg tea.Msg) tea.Cmd {
+	if key, ok := msg.(tea.KeyPressMsg); ok {
+		e.confirmed = IsEnter(key)
+		e.cancelled = IsEscape(key)
+	}
+	return nil
+}
+
+func (e *countingEditor) View() string      { return "" }
+func (e *countingEditor) IsConfirmed() bool { return e.confirmed }
+func (e *countingEditor) IsCancelled() bool { return e.cancelled }
+func (e *countingEditor) Err() string       { return "" }
+
+func (e *countingEditor) Value() string {
+	e.valueReads++
+	return "v"
+}
+
+func TestFieldBrowser_ReadsEditorValueOnlyOnConfirm(t *testing.T) {
+	editor := new(countingEditor)
+	cfg := testBrowserConfig()
+	cfg.Fields[0].Editor = func(_, _ string) any { return editor }
+	cfg.Fields[0].Validator = func(string) error { return nil }
+	m := NewFieldBrowser(cfg)
+
+	m.Update(keyCode(tea.KeyEnter)) // open the editor
+	require.Equal(t, ekCustom, m.editKind)
+	m.Update(keyRune('x'))
+	m.Update(keyCode(tea.KeyDown))
+	assert.Zero(t, editor.valueReads, "an ordinary key must not read the value")
+
+	m.Update(keyCode(tea.KeyEscape))
+	require.Equal(t, bsStateBrowse, m.state)
+	assert.Zero(t, editor.valueReads, "a cancelled edit must not read the value")
+
+	m.Update(keyCode(tea.KeyEnter)) // open again
+	m.Update(keyCode(tea.KeyEnter)) // confirm
+	require.Equal(t, bsStatePickLayer, m.state)
+	assert.Equal(t, 1, editor.valueReads, "a confirmed edit reads the value once")
+}

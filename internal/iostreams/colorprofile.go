@@ -8,8 +8,8 @@ import (
 
 // ColorProfile maps this IOStreams' color capabilities to a color profile.
 // Lip Gloss v2 styles always render 24-bit color; the output layer converts
-// that to what the terminal supports. A disabled color scheme (NO_COLOR,
-// non-TTY, explicit override) gives NoTTY, which removes all escape codes.
+// that to what the terminal supports. When ColorEnabled is false, the result
+// is NoTTY, which removes all escape codes.
 func (s *IOStreams) ColorProfile() colorprofile.Profile {
 	switch {
 	case !s.ColorEnabled():

@@ -55,7 +55,7 @@ All return unmodified string when disabled. Icons: Unicode+color or ASCII fallba
 
 **Color**: `ColorEnabled()`, `SetColorEnabled(bool)`, `Is256ColorSupported()`, `IsTrueColorSupported()`, `ColorProfile()`, `ColorScheme()`, `DetectTerminalTheme()`, `TerminalTheme()` ("light"/"dark"/"none")
 
-**Color conversion**: Lip Gloss v2 and glamour v2 always render 24-bit color; there is no global renderer. `ColorProfile()` maps this IOStreams' detection to a `colorprofile.Profile` (`NoTTY` when color is disabled). `ColorScheme` methods, `RenderStyledTable`, and `RenderMarkdown` convert their output to that profile. A package-level style rendered directly (`iostreams.PanelStyle.Render`) is not converted: use it only inside a Bubble Tea view (Bubble Tea converts) or behind a color-enabled check. `NewColorScheme(enabled, theme)` gives 24-bit output; `ios.ColorScheme()` sets the terminal's profile.
+**Color conversion**: Lip Gloss v2 and glamour v2 always render 24-bit color; there is no global renderer. `ColorProfile()` maps this IOStreams' detection to a `colorprofile.Profile` (`NoTTY` when color is disabled). `ColorScheme` methods, `RenderStyledTable`, and `RenderMarkdown` convert their output to that profile. A package-level style rendered directly (`iostreams.PanelStyle.Render`) is not converted: use it only inside a Bubble Tea view (Bubble Tea converts), or when `ColorEnabled()` and `IsTrueColorSupported()` are both true. `NewColorScheme(enabled, theme)` gives 24-bit output; the scheme from `ios.ColorScheme()` converts its output to `ios.ColorProfile()`.
 
 **Terminal Size**: `TerminalWidth()` (default 80)
 
