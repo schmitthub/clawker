@@ -273,6 +273,17 @@ func TestColorScheme_TextDecorations_ContainInput(t *testing.T) {
 	}
 }
 
+// Lip Gloss v2 sets useSpaceStyler when underline is on (style.go in v2.1.1),
+// so Render styles each rune by itself and each space with the space styler.
+func TestColorScheme_UnderlineBytes(t *testing.T) {
+	cs := NewColorScheme(true, "dark")
+
+	want := "\x1b[4;4ma\x1b[m\x1b[4;4mb\x1b[m\x1b[4m \x1b[m\x1b[4;4mc\x1b[m"
+	if got := cs.Underline("ab c"); got != want {
+		t.Errorf("Underline() = %q, want %q", got, want)
+	}
+}
+
 func TestColorScheme_TextDecorationFormatMethods(t *testing.T) {
 	cs := NewColorScheme(false, "dark")
 
