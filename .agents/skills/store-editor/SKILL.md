@@ -265,7 +265,9 @@ func TestFieldBrowser_TabNavigation(t *testing.T) {
         Fields: []tui.BrowserField{...},
     }
     m := tui.NewFieldBrowser(cfg)
-    m.Update(keyCode(tea.KeyRight))  // switch tab (pointer receiver mutates in-place)
+    var right tea.KeyPressMsg // Bubble Tea v2 key press; set only the fields the key needs
+    right.Code = tea.KeyRight
+    m.Update(right)  // switch tab (pointer receiver mutates in-place)
     view := m.View()
     // Assert tab state, selected field, etc.
 }
@@ -277,7 +279,9 @@ func TestFieldBrowser_TabNavigation(t *testing.T) {
 func TestListEditor_AddItem(t *testing.T) {
     m := tui.NewListEditor("packages", "git, curl")
     // Send 'a' key to add, type new item, press Enter
-    m, _ = m.Update(keyRune('a'))
+    var add tea.KeyPressMsg
+    add.Code, add.Text = 'a', "a" // a printable key carries Code and Text
+    m, _ = m.Update(add)
     // ... type and confirm
     assert.Equal(t, "git, curl, newpkg", m.Value())
 }

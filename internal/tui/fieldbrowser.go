@@ -534,25 +534,25 @@ func (m *FieldBrowserModel) updateEdit(msg tea.Msg) tea.Cmd {
 		if m.selField.IsConfirmed() && m.validateBeforeSave(f, m.selField.Value()) != nil {
 			return nil
 		}
-		return m.finishEdit(f, m.selField.IsConfirmed(), false, m.selField.Value(), fbFilterQuit(cmd))
+		return m.finishEdit(f, m.selField.IsConfirmed(), false, m.selField.Value, fbFilterQuit(cmd))
 	case ekText:
 		m.textField, cmd = m.textField.Update(msg)
-		return m.finishEdit(f, m.textField.IsConfirmed(), false, m.textField.Value(), fbFilterQuit(cmd))
+		return m.finishEdit(f, m.textField.IsConfirmed(), false, m.textField.Value, fbFilterQuit(cmd))
 	case ekList:
 		m.listEditor, cmd = m.listEditor.Update(msg)
-		return m.finishEdit(f, m.listEditor.IsConfirmed(), m.listEditor.IsCancelled(), m.listEditor.Value(), cmd)
+		return m.finishEdit(f, m.listEditor.IsConfirmed(), m.listEditor.IsCancelled(), m.listEditor.Value, cmd)
 	case ekTextarea:
 		m.taEditor, cmd = m.taEditor.Update(msg)
-		return m.finishEdit(f, m.taEditor.IsConfirmed(), false, m.taEditor.Value(), cmd)
+		return m.finishEdit(f, m.taEditor.IsConfirmed(), false, m.taEditor.Value, cmd)
 	case ekKV:
 		m.kvEditor, cmd = m.kvEditor.Update(msg)
-		return m.finishEdit(f, m.kvEditor.IsConfirmed(), m.kvEditor.IsCancelled(), m.kvEditor.Value(), cmd)
+		return m.finishEdit(f, m.kvEditor.IsConfirmed(), m.kvEditor.IsCancelled(), m.kvEditor.Value, cmd)
 	case ekCustom:
 		cmd = m.customEditor.Update(msg)
 		if m.customEditor.IsConfirmed() && m.validateBeforeSave(f, m.customEditor.Value()) != nil {
 			return nil
 		}
-		return m.finishEdit(f, m.customEditor.IsConfirmed(), m.customEditor.IsCancelled(), m.customEditor.Value(), cmd)
+		return m.finishEdit(f, m.customEditor.IsConfirmed(), m.customEditor.IsCancelled(), m.customEditor.Value, cmd)
 	}
 
 	return nil
@@ -569,10 +569,13 @@ func (m *FieldBrowserModel) browserCancelsEdit() bool {
 
 // finishEdit moves on after an editor update: to the layer picker when the
 // editor confirmed, back to browse when it cancelled, else it returns cmd.
-func (m *FieldBrowserModel) finishEdit(f BrowserField, confirmed, cancelled bool, value string, cmd tea.Cmd) tea.Cmd {
+// It calls value only on confirmation: map and list editors serialize there.
+func (m *FieldBrowserModel) finishEdit(
+	f BrowserField, confirmed, cancelled bool, value func() string, cmd tea.Cmd,
+) tea.Cmd {
 	switch {
 	case confirmed:
-		return m.enterPickLayer(f.Path, value)
+		return m.enterPickLayer(f.Path, value())
 	case cancelled:
 		m.state = bsStateBrowse
 		return nil
