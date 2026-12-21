@@ -1,7 +1,10 @@
 package tui
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
+	"fmt"
+
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/schmitthub/clawker/internal/iostreams"
 )
 
@@ -31,28 +34,75 @@ func WithMouseMotion(enabled bool) ProgramOption {
 	}
 }
 
+// Model is the contract RunProgram runs: Update changes the receiver and
+// View returns a string. Bubble Tea v2 moved terminal modes (alternate screen,
+// mouse) onto the tea.View a root model returns; RunProgram adapts a Model to
+// that root, so components stay composable and do not set terminal modes.
+type Model interface {
+	Init() tea.Cmd
+	Update(msg tea.Msg) tea.Cmd
+	View() string
+}
+
+// valueModel is a model with value semantics: Update returns the next value.
+type valueModel[M any] interface {
+	Init() tea.Cmd
+	Update(msg tea.Msg) (M, tea.Cmd)
+	View() string
+}
+
+// boxed holds a value-semantics model behind the Model contract.
+type boxed[M valueModel[M]] struct {
+	model M
+}
+
+func (b *boxed[M]) Init() tea.Cmd { return b.model.Init() }
+
+func (b *boxed[M]) Update(msg tea.Msg) tea.Cmd {
+	var cmd tea.Cmd
+	b.model, cmd = b.model.Update(msg)
+	return cmd
+}
+
+func (b *boxed[M]) View() string { return b.model.View() }
+
+// rootModel adapts a Model to tea.Model and declares the terminal modes.
+type rootModel struct {
+	model Model
+	cfg   programOptions
+}
+
+func (r rootModel) Init() tea.Cmd { return r.model.Init() }
+
+func (r rootModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	return r, r.model.Update(msg)
+}
+
+func (r rootModel) View() tea.View {
+	v := tea.NewView(r.model.View())
+	v.AltScreen = r.cfg.altScreen
+	if r.cfg.mouseMotion {
+		v.MouseMode = tea.MouseModeAllMotion
+	}
+	return v
+}
+
 // RunProgram creates and runs a BubbleTea program with the given IOStreams.
-// It returns the final model state after the program exits.
-func RunProgram(ios *iostreams.IOStreams, model tea.Model, opts ...ProgramOption) (tea.Model, error) {
+// The program changes model in place; read the final state from it.
+func RunProgram(ios *iostreams.IOStreams, model Model, opts ...ProgramOption) error {
 	cfg := defaultProgramOptions()
 	for _, opt := range opts {
 		opt(&cfg)
 	}
 
-	teaOpts := []tea.ProgramOption{
+	p := tea.NewProgram(rootModel{model: model, cfg: cfg},
 		tea.WithInput(ios.In),
 		tea.WithOutput(ios.ErrOut),
+		// Follow this IOStreams' color detection (NO_COLOR, SetColorEnabled).
+		tea.WithColorProfile(ios.ColorProfile()),
+	)
+	if _, err := p.Run(); err != nil {
+		return fmt.Errorf("run terminal program: %w", err)
 	}
-
-	if cfg.altScreen {
-		teaOpts = append(teaOpts, tea.WithAltScreen())
-	}
-
-	if cfg.mouseMotion {
-		teaOpts = append(teaOpts, tea.WithMouseAllMotion())
-	}
-
-	p := tea.NewProgram(model, teaOpts...)
-	finalModel, err := p.Run()
-	return finalModel, err
+	return nil
 }

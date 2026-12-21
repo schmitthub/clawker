@@ -53,17 +53,13 @@ func (t *TUI) RunWizard(steps []WizardStep) (WizardResult, error) {
 		return WizardResult{}, fmt.Errorf("wizard requires at least one step")
 	}
 	model := newWizardModel(steps)
-	finalModel, err := RunProgram(t.ios, &model, WithAltScreen(true))
-	if err != nil {
+	if err := RunProgram(t.ios, &model, WithAltScreen(true)); err != nil {
 		return WizardResult{}, err
 	}
-	if wm, ok := finalModel.(*wizardModel); ok {
-		return WizardResult{
-			Values:    wm.values,
-			Submitted: wm.submitted,
-		}, nil
-	}
-	return WizardResult{}, fmt.Errorf("unexpected model type %T from wizard program", finalModel)
+	return WizardResult{
+		Values:    model.values,
+		Submitted: model.submitted,
+	}, nil
 }
 
 // composedHook returns a single LifecycleHook that chains all registered hooks.

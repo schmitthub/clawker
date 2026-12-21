@@ -1,0 +1,37 @@
+package iostreams
+
+import (
+	"bytes"
+
+	"github.com/charmbracelet/colorprofile"
+)
+
+// ColorProfile maps this IOStreams' color capabilities to a color profile.
+// Lip Gloss v2 styles always render 24-bit color; the output layer converts
+// that to what the terminal supports. When ColorEnabled is false, the result
+// is NoTTY, which removes all escape codes.
+func (s *IOStreams) ColorProfile() colorprofile.Profile {
+	switch {
+	case !s.ColorEnabled():
+		return colorprofile.NoTTY
+	case s.IsTrueColorSupported():
+		return colorprofile.TrueColor
+	case s.Is256ColorSupported():
+		return colorprofile.ANSI256
+	default:
+		return colorprofile.ANSI
+	}
+}
+
+// downsample converts the escape codes in str to the given color profile.
+func downsample(p colorprofile.Profile, str string) string {
+	if p == colorprofile.TrueColor {
+		return str
+	}
+	var buf bytes.Buffer
+	w := colorprofile.Writer{Forward: &buf, Profile: p}
+	if _, err := w.WriteString(str); err != nil {
+		return str // best effort: keep the rendered text
+	}
+	return buf.String()
+}

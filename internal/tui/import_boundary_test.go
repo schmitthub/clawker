@@ -30,9 +30,9 @@ func TestNoLipglossImport(t *testing.T) {
 		require.NoError(t, err, "reading %s", name)
 
 		content := string(data)
-		assert.NotContains(t, content, `"github.com/charmbracelet/lipgloss"`,
+		assert.NotContains(t, content, `"charm.land/lipgloss/v2"`,
 			"%s must not import lipgloss directly — use iostreams re-exports", name)
-		assert.NotContains(t, content, `"github.com/charmbracelet/lipgloss/table"`,
+		assert.NotContains(t, content, `"charm.land/lipgloss/v2/table"`,
 			"%s must not import lipgloss/table directly — use iostreams.RenderStyledTable", name)
 	}
 }

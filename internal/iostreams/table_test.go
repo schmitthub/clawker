@@ -4,24 +4,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"charm.land/lipgloss/v2"
 	"github.com/schmitthub/clawker/internal/iostreams"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-// forceColorProfile sets lipgloss to emit ANSI escapes regardless of writer type.
-// Restores the previous profile on cleanup.
-func forceColorProfile(t *testing.T) {
-	t.Helper()
-	prev := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.ANSI)
-	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
-}
-
 func TestRenderStyledTable_Basic(t *testing.T) {
-	forceColorProfile(t)
 	ios, _, _, _ := iostreams.Test()
 
 	ios.SetColorEnabled(true)
@@ -53,7 +42,6 @@ func TestRenderStyledTable_Basic(t *testing.T) {
 }
 
 func TestRenderStyledTable_UppercaseHeaders(t *testing.T) {
-	forceColorProfile(t)
 	ios, _, _, _ := iostreams.Test()
 
 	ios.SetColorEnabled(true)
@@ -70,7 +58,6 @@ func TestRenderStyledTable_UppercaseHeaders(t *testing.T) {
 }
 
 func TestRenderStyledTable_Empty(t *testing.T) {
-	forceColorProfile(t)
 	ios, _, _, _ := iostreams.Test()
 
 	ios.SetColorEnabled(true)
@@ -87,7 +74,6 @@ func TestRenderStyledTable_Empty(t *testing.T) {
 }
 
 func TestRenderStyledTable_NoBorders(t *testing.T) {
-	forceColorProfile(t)
 	ios, _, _, _ := iostreams.Test()
 
 	ios.SetColorEnabled(true)
@@ -105,7 +91,6 @@ func TestRenderStyledTable_NoBorders(t *testing.T) {
 }
 
 func TestRenderStyledTable_FitsTermWidth(t *testing.T) {
-	forceColorProfile(t)
 	ios, _, _, _ := iostreams.Test()
 
 	ios.SetColorEnabled(true)

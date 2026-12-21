@@ -2,7 +2,7 @@
 
 - Module: `github.com/schmitthub/clawker`. Use the Go version in `go.mod`; it replaces the old Go 1.22+ note.
 - `go.mod` and `go.sum` are the version and integrity records. Do not copy the full dependency list into memory.
-- CLI: Cobra and pflag. Logging: zerolog through `internal/logger`. Terminal display: Bubble Tea, Bubbles, and Lip Gloss behind project packages.
+- CLI: Cobra and pflag. Logging: zerolog through `internal/logger`. Terminal display: Bubble Tea, Bubbles, Lip Gloss, and glamour, all v2 (`charm.land/<name>/v2`), behind project packages. Keep the four on one generation.
 - Docker: Moby client/API and BuildKit. `pkg/whail` wraps the client; `internal/docker` adds clawker ownership rules.
 - Config: `yaml.v3` node trees through `internal/storage`. Agent registry: SQLite. These have separate owners and persistence models.
 - CP protocols: protobuf/gRPC, mTLS, and Ory authentication. Firewall: Envoy, custom CoreDNS, and cilium/ebpf.

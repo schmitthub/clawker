@@ -4,23 +4,11 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
 	"github.com/schmitthub/clawker/internal/iostreams"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
-
-// forceColorProfile sets lipgloss to emit ANSI escapes regardless of writer type.
-// Required because lipgloss/table uses the default lipgloss renderer, which
-// auto-detects bytes.Buffer as no-color. Restores the previous profile on cleanup.
-func forceColorProfile(t *testing.T) {
-	t.Helper()
-	prev := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.ANSI)
-	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
-}
 
 func newTestTUI(t *testing.T) (*TUI, *iostreams.IOStreams, *bytes.Buffer, *bytes.Buffer, *bytes.Buffer) {
 	t.Helper()
@@ -99,7 +87,6 @@ func TestTablePrinter_RenderPlain_NoANSI(t *testing.T) {
 }
 
 func TestTablePrinter_RenderStyled(t *testing.T) {
-	forceColorProfile(t)
 	tui, tio, _, out, _ := newTestTUI(t)
 	tio.SetStdoutTTY(true)
 	tio.SetColorEnabled(true)
@@ -142,7 +129,6 @@ func TestTablePrinter_RenderNoHeaders(t *testing.T) {
 }
 
 func TestTablePrinter_RenderStyled_Unicode(t *testing.T) {
-	forceColorProfile(t)
 	tui, tio, _, out, _ := newTestTUI(t)
 	tio.SetStdoutTTY(true)
 	tio.SetColorEnabled(true)
@@ -159,7 +145,6 @@ func TestTablePrinter_RenderStyled_Unicode(t *testing.T) {
 }
 
 func TestTablePrinter_WithStyleOverrides(t *testing.T) {
-	forceColorProfile(t)
 	tui, tio, _, out, _ := newTestTUI(t)
 	tio.SetStdoutTTY(true)
 	tio.SetColorEnabled(true)
@@ -212,7 +197,6 @@ func TestTablePrinter_AddRow_NoSliceAliasing(t *testing.T) {
 }
 
 func TestTablePrinter_WithStyleOverrides_Partial(t *testing.T) {
-	forceColorProfile(t)
 	tui, tio, _, out, _ := newTestTUI(t)
 	tio.SetStdoutTTY(true)
 	tio.SetColorEnabled(true)

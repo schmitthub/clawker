@@ -3,6 +3,8 @@ package iostreams
 import (
 	"strings"
 	"testing"
+
+	"github.com/schmitthub/clawker/internal/text"
 )
 
 func TestColorScheme_New(t *testing.T) {
@@ -97,7 +99,8 @@ func TestColorScheme_ConcreteColorMethods_ContainInput(t *testing.T) {
 		t.Run(m.name, func(t *testing.T) {
 			input := "test-string"
 			result := m.method(cs, input)
-			if !strings.Contains(result, input) {
+			// Lip Gloss v2 styles underlined text one rune at a time.
+			if !strings.Contains(text.StripANSI(result), input) {
 				t.Errorf("%s(%q) = %q, does not contain input", m.name, input, result)
 			}
 		})
@@ -179,7 +182,8 @@ func TestColorScheme_SemanticColorMethods_ContainInput(t *testing.T) {
 		t.Run(m.name, func(t *testing.T) {
 			input := "test-string"
 			result := m.method(cs, input)
-			if !strings.Contains(result, input) {
+			// Lip Gloss v2 styles underlined text one rune at a time.
+			if !strings.Contains(text.StripANSI(result), input) {
 				t.Errorf("%s(%q) = %q, does not contain input", m.name, input, result)
 			}
 		})
@@ -261,10 +265,22 @@ func TestColorScheme_TextDecorations_ContainInput(t *testing.T) {
 		t.Run(m.name, func(t *testing.T) {
 			input := "test-string"
 			result := m.method(cs, input)
-			if !strings.Contains(result, input) {
+			// Lip Gloss v2 styles underlined text one rune at a time.
+			if !strings.Contains(text.StripANSI(result), input) {
 				t.Errorf("%s(%q) = %q, does not contain input", m.name, input, result)
 			}
 		})
+	}
+}
+
+// Lip Gloss v2 styles underlined text one rune at a time:
+// https://github.com/charmbracelet/lipgloss/blob/v2.1.1/style.go#L318
+func TestColorScheme_UnderlineBytes(t *testing.T) {
+	cs := NewColorScheme(true, "dark")
+
+	want := "\x1b[4;4ma\x1b[m\x1b[4;4mb\x1b[m\x1b[4m \x1b[m\x1b[4;4mc\x1b[m"
+	if got := cs.Underline("ab c"); got != want {
+		t.Errorf("Underline() = %q, want %q", got, want)
 	}
 }
 

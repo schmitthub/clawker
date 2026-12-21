@@ -131,3 +131,30 @@ func TestRenderMarkdown_WrapsAtTerminalWidth(t *testing.T) {
 		}
 	}
 }
+
+// A wrapped block quote keeps the quote bar on each line and stays in the
+// terminal width.
+func TestRenderMarkdown_BlockQuoteWraps(t *testing.T) {
+	for _, color := range []bool{false, true} {
+		ios := newTestIO()
+		ios.SetColorEnabled(color)
+
+		width := ios.TerminalWidth()
+		quote := "> " + strings.Repeat("word ", width)
+
+		out := strings.Trim(ios.RenderMarkdown(quote), "\n")
+		lines := strings.Split(out, "\n")
+		if len(lines) < 2 {
+			t.Fatalf("color=%v: expected the quote to wrap, got %d line(s):\n%s", color, len(lines), out)
+		}
+		for i, l := range lines {
+			plain := strings.TrimRight(stripANSI(l), " ")
+			if w := len([]rune(plain)); w > width {
+				t.Errorf("color=%v: line %d is %d wide, terminal is %d: %q", color, i, w, width, plain)
+			}
+			if plain != "" && !strings.HasPrefix(plain, "▌") {
+				t.Errorf("color=%v: line %d has no quote bar: %q", color, i, plain)
+			}
+		}
+	}
+}

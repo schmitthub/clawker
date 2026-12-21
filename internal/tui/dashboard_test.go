@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -47,9 +47,8 @@ func TestDashboard_Update_Detach_Q(t *testing.T) {
 	defer close(ch)
 
 	m, _ := newTestDashboard(ch)
-	msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}}
-	updated, cmd := m.Update(msg)
-	model := updated.(dashboardModel)
+	msg := keyRune('q')
+	model, cmd := m.Update(msg)
 
 	assert.True(t, model.detached)
 	assert.False(t, model.interrupted)
@@ -62,9 +61,8 @@ func TestDashboard_Update_Detach_Esc(t *testing.T) {
 	defer close(ch)
 
 	m, _ := newTestDashboard(ch)
-	msg := tea.KeyMsg{Type: tea.KeyEsc}
-	updated, cmd := m.Update(msg)
-	model := updated.(dashboardModel)
+	msg := keyCode(tea.KeyEsc)
+	model, cmd := m.Update(msg)
 
 	assert.True(t, model.detached)
 	assert.False(t, model.interrupted)
@@ -77,9 +75,8 @@ func TestDashboard_Update_Interrupt_CtrlC(t *testing.T) {
 	defer close(ch)
 
 	m, _ := newTestDashboard(ch)
-	msg := tea.KeyMsg{Type: tea.KeyCtrlC}
-	updated, cmd := m.Update(msg)
-	model := updated.(dashboardModel)
+	msg := keyCtrl('c')
+	model, cmd := m.Update(msg)
 
 	assert.True(t, model.interrupted)
 	assert.False(t, model.detached)
@@ -93,8 +90,7 @@ func TestDashboard_Update_WindowSize(t *testing.T) {
 
 	m, _ := newTestDashboard(ch)
 	msg := tea.WindowSizeMsg{Width: 120, Height: 40}
-	updated, cmd := m.Update(msg)
-	model := updated.(dashboardModel)
+	model, cmd := m.Update(msg)
 
 	assert.Equal(t, 120, model.width)
 	assert.Nil(t, cmd)
@@ -105,9 +101,8 @@ func TestDashboard_Update_OtherKeys(t *testing.T) {
 	defer close(ch)
 
 	m, _ := newTestDashboard(ch)
-	msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}}
-	updated, cmd := m.Update(msg)
-	model := updated.(dashboardModel)
+	msg := keyRune('a')
+	model, cmd := m.Update(msg)
 
 	assert.False(t, model.interrupted)
 	assert.False(t, model.finished)
@@ -120,8 +115,7 @@ func TestDashboard_Update_Event(t *testing.T) {
 
 	m, renderer := newTestDashboard(ch)
 	msg := dashEventMsg{ev: "test-event"}
-	updated, cmd := m.Update(msg)
-	_ = updated.(dashboardModel)
+	_, cmd := m.Update(msg)
 
 	assert.Len(t, renderer.events, 1)
 	assert.Equal(t, "test-event", renderer.events[0])
@@ -134,8 +128,7 @@ func TestDashboard_Update_ChannelClosed(t *testing.T) {
 
 	m, _ := newTestDashboard(ch)
 	msg := dashChannelClosedMsg{}
-	updated, cmd := m.Update(msg)
-	model := updated.(dashboardModel)
+	model, cmd := m.Update(msg)
 
 	assert.True(t, model.finished)
 	require.NotNil(t, cmd) // tea.Quit

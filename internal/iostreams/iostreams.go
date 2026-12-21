@@ -325,7 +325,9 @@ func (s *IOStreams) TerminalTheme() string {
 
 // ColorScheme returns a ColorScheme configured for this IOStreams.
 func (s *IOStreams) ColorScheme() *ColorScheme {
-	return NewColorScheme(s.ColorEnabled(), s.TerminalTheme())
+	cs := NewColorScheme(s.ColorEnabled(), s.TerminalTheme())
+	cs.profile = s.ColorProfile()
+	return cs
 }
 
 // StartProgressIndicator starts a spinner on stderr.

@@ -3,7 +3,7 @@ package tui
 import (
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/schmitthub/clawker/internal/iostreams"
 )
@@ -89,16 +89,15 @@ func (m dashboardModel) Init() tea.Cmd {
 	return waitForDashEvent(m.eventCh)
 }
 
-func (m dashboardModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m dashboardModel) Update(msg tea.Msg) (dashboardModel, tea.Cmd) {
 	switch msg := msg.(type) {
-	case tea.KeyMsg:
-		switch {
-		case msg.Type == tea.KeyCtrlC:
+	case tea.KeyPressMsg:
+		switch msg.String() {
+		case keyCtrlC:
 			m.interrupted = true
 			m.finished = true
 			return m, tea.Quit
-		case msg.Type == tea.KeyRunes && string(msg.Runes) == "q",
-			msg.Type == tea.KeyEsc:
+		case "q", "esc":
 			m.detached = true
 			m.finished = true
 			return m, tea.Quit
@@ -165,16 +164,11 @@ func (m dashboardModel) View() string {
 // Events are read from ch and dispatched to renderer.ProcessEvent().
 // Returns when the channel is closed or the user presses q/Esc/Ctrl+C.
 func RunDashboard(ios *iostreams.IOStreams, renderer DashboardRenderer, cfg DashboardConfig, ch <-chan any) DashboardResult {
-	model := newDashboardModel(ios, renderer, cfg, ch)
-	finalModel, err := RunProgram(ios, model)
-	if err != nil {
+	box := &boxed[dashboardModel]{model: newDashboardModel(ios, renderer, cfg, ch)}
+	if err := RunProgram(ios, box); err != nil {
 		return DashboardResult{Err: err}
 	}
-
-	m, ok := finalModel.(dashboardModel)
-	if !ok {
-		return DashboardResult{Err: err}
-	}
+	m := box.model
 
 	if m.detached {
 		return DashboardResult{Detached: true}

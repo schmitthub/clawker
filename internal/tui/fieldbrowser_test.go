@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -72,40 +72,40 @@ func TestFieldBrowser_TabSwitching(t *testing.T) {
 	m := NewFieldBrowser(testBrowserConfig())
 
 	assert.Equal(t, 0, m.activeTab)
-	m.Update(tea.KeyMsg{Type: tea.KeyRight})
+	m.Update(keyCode(tea.KeyRight))
 	assert.Equal(t, 1, m.activeTab)
-	m.Update(tea.KeyMsg{Type: tea.KeyRight})
+	m.Update(keyCode(tea.KeyRight))
 	assert.Equal(t, 2, m.activeTab)
-	m.Update(tea.KeyMsg{Type: tea.KeyRight})
+	m.Update(keyCode(tea.KeyRight))
 	assert.Equal(t, 0, m.activeTab, "should wrap around to first tab")
-	m.Update(tea.KeyMsg{Type: tea.KeyLeft})
+	m.Update(keyCode(tea.KeyLeft))
 	assert.Equal(t, 2, m.activeTab, "should wrap around to last tab")
 }
 
 func TestFieldBrowser_UpDownSkipsHeadings(t *testing.T) {
 	m := NewFieldBrowser(testBrowserConfig())
-	m.Update(tea.KeyMsg{Type: tea.KeyRight})
+	m.Update(keyCode(tea.KeyRight))
 	require.Equal(t, 1, m.activeTab)
 
 	secTab := m.tabs[1]
 	assert.False(t, secTab.rows[m.activeRow].isHeading)
 
-	m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	m.Update(keyCode(tea.KeyDown))
 	assert.False(t, secTab.rows[m.activeRow].isHeading)
 	assert.Equal(t, "forward_ssh", secTab.rows[m.activeRow].field.Label)
 }
 
 func TestFieldBrowser_CancelKeys(t *testing.T) {
-	keys := []tea.KeyMsg{
-		{Type: tea.KeyEsc},
-		{Type: tea.KeyCtrlC},
-		{Type: tea.KeyRunes, Runes: []rune{'q'}},
+	keys := []tea.KeyPressMsg{
+		keyCode(tea.KeyEsc),
+		keyCtrl('c'),
+		keyRune('q'),
 	}
 	for _, key := range keys {
 		t.Run(key.String(), func(t *testing.T) {
 			m := NewFieldBrowser(testBrowserConfig())
-			updated, cmd := m.Update(key)
-			result := updated.(*FieldBrowserModel)
+			cmd := m.Update(key)
+			result := m
 			assert.True(t, result.cancelled)
 			assert.NotNil(t, cmd)
 		})
@@ -114,28 +114,28 @@ func TestFieldBrowser_CancelKeys(t *testing.T) {
 
 func TestFieldBrowser_EnterOnReadOnlyStaysInBrowse(t *testing.T) {
 	m := NewFieldBrowser(testBrowserConfig())
-	m.Update(tea.KeyMsg{Type: tea.KeyDown})
-	m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	m.Update(keyCode(tea.KeyDown))
+	m.Update(keyCode(tea.KeyDown))
 
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	result := updated.(*FieldBrowserModel)
+	m.Update(keyCode(tea.KeyEnter))
+	result := m
 	assert.Equal(t, bsStateBrowse, result.state)
 }
 
 func TestFieldBrowser_EnterTransitionsToEdit(t *testing.T) {
 	m := NewFieldBrowser(testBrowserConfig())
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	result := updated.(*FieldBrowserModel)
+	m.Update(keyCode(tea.KeyEnter))
+	result := m
 	assert.Equal(t, bsStateEdit, result.state)
 	assert.Equal(t, 0, result.editIdx)
 }
 
 func TestFieldBrowser_EscFromEditReturnsToBrowse(t *testing.T) {
 	m := NewFieldBrowser(testBrowserConfig())
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m.Update(keyCode(tea.KeyEnter))
 
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
-	result := updated.(*FieldBrowserModel)
+	m.Update(keyCode(tea.KeyEsc))
+	result := m
 	assert.Equal(t, bsStateBrowse, result.state)
 }
 
@@ -152,15 +152,15 @@ func TestFieldBrowser_EditConfirmShowsLayerPicker(t *testing.T) {
 	m := NewFieldBrowser(cfg)
 
 	// Enter edit on build.image (text field → textarea editor).
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m.Update(keyCode(tea.KeyEnter))
 	require.Equal(t, bsStateEdit, m.state)
 
 	// Save the textarea value with Ctrl+S — should show layer picker.
-	m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
+	m.Update(keyCtrl('s'))
 	require.Equal(t, bsStatePickLayer, m.state)
 
 	// Confirm the default layer (index 0 = Local).
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m.Update(keyCode(tea.KeyEnter))
 	assert.Equal(t, bsStateBrowse, m.state)
 	assert.True(t, m.saved)
 	assert.Equal(t, "build.image", savedPath)
@@ -172,12 +172,12 @@ func TestFieldBrowser_EscFromLayerPickerDiscardsEdit(t *testing.T) {
 	m := NewFieldBrowser(testBrowserConfig())
 
 	// Enter edit → save textarea with Ctrl+S → layer picker.
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
+	m.Update(keyCode(tea.KeyEnter))
+	m.Update(keyCtrl('s'))
 	require.Equal(t, bsStatePickLayer, m.state)
 
 	// Esc from layer picker → discard, back to browse.
-	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	m.Update(keyCode(tea.KeyEsc))
 	assert.Equal(t, bsStateBrowse, m.state)
 	assert.False(t, m.saved)
 }
@@ -195,7 +195,7 @@ func TestFieldBrowser_ViewShowsSectionHeadings(t *testing.T) {
 	m := NewFieldBrowser(testBrowserConfig())
 	m.width = 80
 	m.height = 30
-	m.Update(tea.KeyMsg{Type: tea.KeyRight})
+	m.Update(keyCode(tea.KeyRight))
 	view := m.View()
 	assert.Contains(t, view, "Git Credentials")
 }
@@ -311,7 +311,7 @@ func TestFbFilterQuit_FiltersQuitMsg(t *testing.T) {
 }
 
 func TestFbFilterQuit_PassesThroughOtherMsgs(t *testing.T) {
-	expected := tea.KeyMsg{Type: tea.KeyEnter}
+	expected := keyCode(tea.KeyEnter)
 	original := func() tea.Msg { return expected }
 	cmd := fbFilterQuit(original)
 	msg := cmd()
@@ -398,7 +398,7 @@ func TestEnsureVisible_ConvergesWithVariableHeightRows(t *testing.T) {
 
 	// Navigate to the last field.
 	for i := 0; i < 19; i++ {
-		m.Update(tea.KeyMsg{Type: tea.KeyDown})
+		m.Update(keyCode(tea.KeyDown))
 	}
 
 	// Active row should be visible after ensureVisible converges.
@@ -417,17 +417,17 @@ func TestFieldBrowser_Result(t *testing.T) {
 	assert.False(t, r.Saved)
 
 	// Navigate to docker_socket (bool field, currently "false").
-	m.Update(tea.KeyMsg{Type: tea.KeyRight}) // switch to Security tab
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter}) // enter edit on docker_socket (bool select, default idx=1=false)
+	m.Update(keyCode(tea.KeyRight)) // switch to Security tab
+	m.Update(keyCode(tea.KeyEnter)) // enter edit on docker_socket (bool select, default idx=1=false)
 
 	require.Equal(t, bsStateEdit, m.state)
 
 	// Select "true" (move up to index 0) then confirm.
-	m.Update(tea.KeyMsg{Type: tea.KeyUp})
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter}) // confirm → layer picker
+	m.Update(keyCode(tea.KeyUp))
+	m.Update(keyCode(tea.KeyEnter)) // confirm → layer picker
 	require.Equal(t, bsStatePickLayer, m.state)
 
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter}) // confirm layer
+	m.Update(keyCode(tea.KeyEnter)) // confirm layer
 
 	r = m.Result()
 	assert.True(t, r.Saved)
@@ -441,11 +441,11 @@ func TestFieldBrowser_MapFieldUsesKVEditor(t *testing.T) {
 	m := NewFieldBrowser(cfg)
 
 	// Navigate to Agent tab (3rd tab) where agent.env lives.
-	m.Update(tea.KeyMsg{Type: tea.KeyRight}) // Security
-	m.Update(tea.KeyMsg{Type: tea.KeyRight}) // Agent
+	m.Update(keyCode(tea.KeyRight)) // Security
+	m.Update(keyCode(tea.KeyRight)) // Agent
 
 	// Enter edit on agent.env (the only field in Agent tab).
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m.Update(keyCode(tea.KeyEnter))
 	require.Equal(t, bsStateEdit, m.state)
 	assert.Equal(t, ekKV, m.editKind, "map field should dispatch to KV editor")
 }
@@ -460,17 +460,17 @@ func TestFieldBrowser_MapFieldConfirmFlowsToLayerPicker(t *testing.T) {
 	m := NewFieldBrowser(cfg)
 
 	// Navigate to Agent tab → agent.env.
-	m.Update(tea.KeyMsg{Type: tea.KeyRight}) // Security
-	m.Update(tea.KeyMsg{Type: tea.KeyRight}) // Agent
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter}) // edit
+	m.Update(keyCode(tea.KeyRight)) // Security
+	m.Update(keyCode(tea.KeyRight)) // Agent
+	m.Update(keyCode(tea.KeyEnter)) // edit
 	require.Equal(t, ekKV, m.editKind)
 
 	// Confirm the KV editor (Enter = done).
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m.Update(keyCode(tea.KeyEnter))
 	require.Equal(t, bsStatePickLayer, m.state)
 
 	// Confirm layer.
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m.Update(keyCode(tea.KeyEnter))
 	assert.Equal(t, bsStateBrowse, m.state)
 	assert.Equal(t, "agent.env", savedPath)
 }
@@ -480,13 +480,13 @@ func TestFieldBrowser_MapFieldCancelReturnsToBrowse(t *testing.T) {
 	m := NewFieldBrowser(cfg)
 
 	// Navigate to Agent tab → agent.env → edit.
-	m.Update(tea.KeyMsg{Type: tea.KeyRight}) // Security
-	m.Update(tea.KeyMsg{Type: tea.KeyRight}) // Agent
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m.Update(keyCode(tea.KeyRight)) // Security
+	m.Update(keyCode(tea.KeyRight)) // Agent
+	m.Update(keyCode(tea.KeyEnter))
 	require.Equal(t, bsStateEdit, m.state)
 
 	// Cancel from KV editor.
-	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	m.Update(keyCode(tea.KeyEsc))
 	assert.Equal(t, bsStateBrowse, m.state)
 }
 
@@ -501,7 +501,7 @@ func TestFieldBrowser_StructSliceStillUsesTextarea(t *testing.T) {
 	}
 	m := NewFieldBrowser(cfg)
 
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m.Update(keyCode(tea.KeyEnter))
 	require.Equal(t, bsStateEdit, m.state)
 	assert.Equal(t, ekTextarea, m.editKind, "struct slice should still use textarea editor")
 }
@@ -518,29 +518,25 @@ func TestFieldBrowser_TextareaArrowKeysStayInEdit(t *testing.T) {
 	m := NewFieldBrowser(cfg)
 
 	// Enter textarea edit mode.
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m.Update(keyCode(tea.KeyEnter))
 	require.Equal(t, bsStateEdit, m.state)
 	require.Equal(t, ekTextarea, m.editKind)
 
 	// Simulate rapid left arrow keys — must stay in edit mode.
 	for range 20 {
-		updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyLeft})
-		m = updated.(*FieldBrowserModel)
+		m.Update(keyCode(tea.KeyLeft))
 	}
 	assert.Equal(t, bsStateEdit, m.state, "left arrow keys must not exit textarea edit mode")
 
 	// Right arrow also stays in edit.
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRight})
-	m = updated.(*FieldBrowserModel)
+	m.Update(keyCode(tea.KeyRight))
 	assert.Equal(t, bsStateEdit, m.state, "right arrow must not exit textarea edit mode")
 
 	// Up/down also stay in edit.
-	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyUp})
-	m = updated.(*FieldBrowserModel)
+	m.Update(keyCode(tea.KeyUp))
 	assert.Equal(t, bsStateEdit, m.state, "up arrow must not exit textarea edit mode")
 
-	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
-	m = updated.(*FieldBrowserModel)
+	m.Update(keyCode(tea.KeyDown))
 	assert.Equal(t, bsStateEdit, m.state, "down arrow must not exit textarea edit mode")
 }
 
@@ -556,12 +552,85 @@ func TestFieldBrowser_TextareaEscExitsToBrowseNotQuit(t *testing.T) {
 	m := NewFieldBrowser(cfg)
 
 	// Enter textarea edit mode.
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m.Update(keyCode(tea.KeyEnter))
 	require.Equal(t, bsStateEdit, m.state)
 
 	// Esc returns to browse (not quit).
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
-	m = updated.(*FieldBrowserModel)
+	m.Update(keyCode(tea.KeyEsc))
 	assert.Equal(t, bsStateBrowse, m.state, "esc from textarea should return to browse")
 	assert.False(t, m.cancelled, "esc from textarea should not cancel the browser")
+}
+
+func TestFieldBrowser_CustomEditorFromValueEditor(t *testing.T) {
+	cfg := testBrowserConfig()
+	cfg.Fields[0].Editor = func(label, value string) any {
+		return NewFieldEditor(NewKVEditor(label, "FOO: bar"))
+	}
+	var savedValue string
+	cfg.OnFieldSaved = func(_, value string, _ int) error {
+		savedValue = value
+		return nil
+	}
+	m := NewFieldBrowser(cfg)
+
+	m.Update(keyCode(tea.KeyEnter)) // open the custom editor on build.image
+	require.Equal(t, bsStateEdit, m.state)
+	require.Equal(t, ekCustom, m.editKind)
+
+	m.Update(keyRune('d'))          // the wrapped editor keeps its state: delete the pair
+	m.Update(keyCode(tea.KeyEnter)) // confirm the editor
+	require.Equal(t, bsStatePickLayer, m.state)
+
+	m.Update(keyCode(tea.KeyEnter)) // save to the first layer
+	assert.Equal(t, bsStateBrowse, m.state)
+	assert.NotContains(t, savedValue, "FOO")
+}
+
+// countingEditor is a FieldEditor that counts the calls to Value.
+type countingEditor struct {
+	confirmed, cancelled bool
+	valueReads           int
+}
+
+func (e *countingEditor) Init() tea.Cmd { return nil }
+
+func (e *countingEditor) Update(msg tea.Msg) tea.Cmd {
+	if key, ok := msg.(tea.KeyPressMsg); ok {
+		e.confirmed = IsEnter(key)
+		e.cancelled = IsEscape(key)
+	}
+	return nil
+}
+
+func (e *countingEditor) View() string      { return "" }
+func (e *countingEditor) IsConfirmed() bool { return e.confirmed }
+func (e *countingEditor) IsCancelled() bool { return e.cancelled }
+func (e *countingEditor) Err() string       { return "" }
+
+func (e *countingEditor) Value() string {
+	e.valueReads++
+	return "v"
+}
+
+func TestFieldBrowser_ReadsEditorValueOnlyOnConfirm(t *testing.T) {
+	editor := new(countingEditor)
+	cfg := testBrowserConfig()
+	cfg.Fields[0].Editor = func(_, _ string) any { return editor }
+	cfg.Fields[0].Validator = func(string) error { return nil }
+	m := NewFieldBrowser(cfg)
+
+	m.Update(keyCode(tea.KeyEnter)) // open the editor
+	require.Equal(t, ekCustom, m.editKind)
+	m.Update(keyRune('x'))
+	m.Update(keyCode(tea.KeyDown))
+	assert.Zero(t, editor.valueReads, "an ordinary key must not read the value")
+
+	m.Update(keyCode(tea.KeyEscape))
+	require.Equal(t, bsStateBrowse, m.state)
+	assert.Zero(t, editor.valueReads, "a cancelled edit must not read the value")
+
+	m.Update(keyCode(tea.KeyEnter)) // open again
+	m.Update(keyCode(tea.KeyEnter)) // confirm
+	require.Equal(t, bsStatePickLayer, m.state)
+	assert.Equal(t, 1, editor.valueReads, "a confirmed edit reads the value once")
 }

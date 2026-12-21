@@ -236,7 +236,7 @@ Full keyboard/mouse input, stateful navigation. Uses `tui.RunProgram`.
 
 ```go
 model := newMonitorModel(ios)
-finalModel, err := tui.RunProgram(ios, model, tui.WithAltScreen(true))
+err := tui.RunProgram(ios, model, tui.WithAltScreen(true)) // model is a pointer; read the final state from it
 ```
 
 ## 4. ColorScheme API Reference

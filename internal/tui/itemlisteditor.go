@@ -4,15 +4,12 @@ import (
 	"fmt"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"gopkg.in/yaml.v3"
 
 	"github.com/schmitthub/clawker/internal/iostreams"
 	"github.com/schmitthub/clawker/internal/text"
 )
-
-// Compile-time check: ItemListEditorModel satisfies FieldEditor.
-var _ FieldEditor = ItemListEditorModel{}
 
 // ilState tracks what the user is doing in the item list editor.
 type ilState int
@@ -31,7 +28,7 @@ const (
 //
 // This is a reusable building block for domain adapters that want a structured
 // list editor instead of the default YAML textarea. Wire it via the Editor factory
-// on [storeui.Override]. Currently unused — available for future domain customization.
+// on [storeui.Override], wrapped with [NewFieldEditor]. Currently unused — available for future domain customization.
 type ItemListEditorModel struct {
 	label     string
 	fieldDefs []StructFieldDef
@@ -94,101 +91,90 @@ func parseYAMLItems(value string, fields []StructFieldDef) []map[string]string {
 
 func (m ItemListEditorModel) Init() tea.Cmd { return nil }
 
-func (m ItemListEditorModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	switch msg := msg.(type) {
-	case tea.WindowSizeMsg:
-		m.width = msg.Width
-		m.height = msg.Height
+func (m ItemListEditorModel) Update(msg tea.Msg) (ItemListEditorModel, tea.Cmd) {
+	if size, ok := msg.(tea.WindowSizeMsg); ok {
+		m.width = size.Width
+		m.height = size.Height
 		return m, nil
 	}
 
-	switch m.state {
-	case ilBrowsing:
+	if m.state == ilBrowsing {
 		return m.updateBrowsing(msg)
-	case ilEditing, ilAdding:
-		return m.updateForm(msg)
+	}
+	return m.updateForm(msg)
+}
+
+func (m ItemListEditorModel) updateBrowsing(msg tea.Msg) (ItemListEditorModel, tea.Cmd) {
+	key, ok := msg.(tea.KeyPressMsg)
+	if !ok {
+		return m, nil
+	}
+
+	switch {
+	case IsEnter(key):
+		m.confirmed = true
+	case IsEscape(key), key.String() == keyCtrlC:
+		m.cancelled = true
+	case IsUp(key):
+		m.cursor = max(m.cursor-1, 0)
+	case IsDown(key):
+		m.cursor = max(min(m.cursor+1, len(m.items)-1), 0)
+	case key.String() == "e" && len(m.items) > 0:
+		m.state = ilEditing
+		m.form = NewFormEditor(m.fieldDefs, m.items[m.cursor])
+		return m, m.form.Init()
+	case key.String() == "a":
+		m.state = ilAdding
+		m.form = NewFormEditor(m.fieldDefs, nil)
+		return m, m.form.Init()
+	case key.String() == "d", key.String() == keyBackspace:
+		return m.deleteItem(), nil
 	}
 	return m, nil
 }
 
-func (m ItemListEditorModel) updateBrowsing(msg tea.Msg) (tea.Model, tea.Cmd) {
-	switch msg := msg.(type) {
-	case tea.KeyMsg:
-		switch {
-		case IsEnter(msg):
-			m.confirmed = true
-			return m, nil
-
-		case IsEscape(msg), msg.String() == "ctrl+c":
-			m.cancelled = true
-			return m, nil
-
-		case IsUp(msg):
-			if m.cursor > 0 {
-				m.cursor--
-			}
-
-		case IsDown(msg):
-			if m.cursor < len(m.items)-1 {
-				m.cursor++
-			}
-
-		case msg.String() == "e":
-			if len(m.items) > 0 {
-				m.state = ilEditing
-				m.form = NewFormEditor(m.fieldDefs, m.items[m.cursor])
-				return m, m.form.Init()
-			}
-
-		case msg.String() == "a":
-			m.state = ilAdding
-			m.form = NewFormEditor(m.fieldDefs, nil)
-			return m, m.form.Init()
-
-		case msg.String() == "d", msg.String() == "backspace":
-			if len(m.items) > 0 {
-				m.items = append(m.items[:m.cursor], m.items[m.cursor+1:]...)
-				if m.cursor >= len(m.items) && m.cursor > 0 {
-					m.cursor--
-				}
-			}
-		}
+// deleteItem removes the selected item and keeps the cursor in range.
+func (m ItemListEditorModel) deleteItem() ItemListEditorModel {
+	if len(m.items) == 0 {
+		return m
 	}
-	return m, nil
+	m.items = append(m.items[:m.cursor], m.items[m.cursor+1:]...)
+	m.cursor = max(min(m.cursor, len(m.items)-1), 0)
+	return m
 }
 
-func (m ItemListEditorModel) updateForm(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m ItemListEditorModel) updateForm(msg tea.Msg) (ItemListEditorModel, tea.Cmd) {
 	var cmd tea.Cmd
 	m.form, cmd = m.form.Update(msg)
 
-	if m.form.IsConfirmed() {
-		vals := m.form.Values()
-		if m.state == ilAdding {
-			// Only add if at least one field has a value.
-			hasValue := false
-			for _, v := range vals {
-				if v != "" {
-					hasValue = true
-					break
-				}
-			}
-			if hasValue {
-				m.items = append(m.items, vals)
-				m.cursor = len(m.items) - 1
-			}
-		} else {
-			m.items[m.cursor] = vals
-		}
+	switch {
+	case m.form.IsConfirmed():
+		m = m.applyForm()
+		m.state = ilBrowsing
+		return m, nil
+	case m.form.IsCancelled():
 		m.state = ilBrowsing
 		return m, nil
 	}
-
-	if m.form.IsCancelled() {
-		m.state = ilBrowsing
-		return m, nil
-	}
-
 	return m, cmd
+}
+
+// applyForm stores the form values: a new item when adding, else the selected item.
+func (m ItemListEditorModel) applyForm() ItemListEditorModel {
+	vals := m.form.Values()
+	if m.state != ilAdding {
+		m.items[m.cursor] = vals
+		return m
+	}
+	// Only add if at least one field has a value.
+	for _, v := range vals {
+		if v != "" {
+			m.items = append(m.items, vals)
+			m.cursor = len(m.items) - 1
+			break
+		}
+	}
+	return m
 }
 
 func (m ItemListEditorModel) View() string {

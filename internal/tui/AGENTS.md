@@ -6,7 +6,7 @@ Reusable BubbleTea components for terminal UIs. Stateless render functions + val
 
 **Import boundary**: Does NOT import `lipgloss` or `lipgloss/table` directly. Styles via `iostreams` (e.g., `iostreams.PanelStyle`), text via `internal/text`. Enforced by `import_boundary_test.go`.
 
-**Allowed imports**: `bubbletea`, `bubbles/*`, `gopkg.in/yaml.v3` (map / struct-slice editors carry YAML values), `internal/iostreams`, `internal/text`.
+**Allowed imports**: `charm.land/bubbletea/v2`, `charm.land/bubbles/v2/*`, `gopkg.in/yaml.v3` (map / struct-slice editors carry YAML values), `internal/iostreams`, `internal/text`.
 
 **Style pattern**: Use `func(string) string` instead of `lipgloss.Style` in signatures. Inline via type inference: `style := iostreams.PanelStyle`.
 
@@ -18,7 +18,7 @@ Reusable BubbleTea components for terminal UIs. Stateless render functions + val
 
 `KeyMap` struct with `Quit`, `Up`, `Down`, `Left`, `Right`, `Enter`, `Escape`, `Help`, `Tab`. `DefaultKeyMap()`.
 
-**Matchers** (take `tea.KeyMsg`, return bool): `IsQuit`, `IsUp`, `IsDown`, `IsLeft`, `IsRight`, `IsEnter`, `IsEscape`, `IsHelp`, `IsTab`
+**Matchers** (take `tea.KeyPressMsg`, return bool): `IsQuit`, `IsUp`, `IsDown`, `IsLeft`, `IsRight`, `IsEnter`, `IsEscape`, `IsHelp`, `IsTab`
 
 ## Stateless Render Functions (`components.go`)
 
@@ -61,7 +61,11 @@ All models use value semantics — setters return new copies. Each implements on
 
 ## RunProgram (`program.go`)
 
-`RunProgram(ios, model, opts...) (tea.Model, error)` — runs BubbleTea with IOStreams. Options: `WithAltScreen(bool)`, `WithMouseMotion(bool)`.
+`RunProgram(ios, model, opts...) error` — runs BubbleTea with IOStreams and changes `model` in place; read the final state from the model you passed. Options: `WithAltScreen(bool)`, `WithMouseMotion(bool)`.
+
+**`tui.Model`** (`Init() tea.Cmd`, `Update(tea.Msg) tea.Cmd`, `View() string`) is the contract `RunProgram` runs: `Update` changes the receiver, so root models, wizard pages and `FieldEditor` values are pointers. No `Update` method returns an interface; the wizard page constructors (`NewSelectPage`, `NewTextPage`, `NewConfirmPage`, `NewBrowserPage`) return the `WizardPage` interface. Components with value semantics keep `Update(msg) (Self, tea.Cmd)` with their own concrete type; the unexported generic `boxed[M]` puts one behind `Model` (see `RunDashboard`, `runProgressTTY`). Bubble Tea v2 root models return a `tea.View` that declares terminal modes; `RunProgram` adapts a `Model` to that root and sets the alternate screen and mouse mode from its options. Components return strings and never set terminal modes. `RunProgram` passes `ios.ColorProfile()` to Bubble Tea, which converts the 24-bit style output.
+
+**Bubble Tea v2 keys**: match `tea.KeyPressMsg` (`tea.KeyMsg` is an interface that also covers key releases). Compare `msg.String()` (`"ctrl+c"`, `"esc"`, `"q"`; the space bar is `"space"`). In tests build keys with the helpers in `keys_test.go`: `keyCode(tea.KeyEnter)`, `keyRune('a')`, `keyCtrl('c')`, `keyText("up")`.
 
 ## Generic Progress Display (`progress.go`)
 
@@ -158,7 +162,7 @@ Fields are grouped into tabs by top-level path key with sub-section headings for
 
 ## Inline Editors (`listeditor.go`, `textareaeditor.go`, `kveditor.go`, `itemlisteditor.go`)
 
-`FieldEditor` (`fieldeditor.go`) is the contract every editor satisfies — `tea.Model` plus `Value()`/`IsConfirmed()`/`IsCancelled()`/`Err()` — and is also what a `BrowserField.Editor` factory must return. Built-ins are value-type models with a `New<Kind>(label, value, ...)` constructor; the first three take a `With<Kind>Validator` option.
+`FieldEditor` (`fieldeditor.go`) is the contract of a custom editor that a `BrowserField.Editor` factory returns: `tui.Model` plus `Value()`/`IsConfirmed()`/`IsCancelled()`/`Err()`. The built-ins are value-type models with a `New<Kind>(label, value, ...)` constructor whose `Update` returns the same concrete type; the first three take a `With<Kind>Validator` option. `NewFieldEditor(editor)` wraps `KVEditorModel` or `ItemListEditorModel` as a `FieldEditor` for a factory.
 
 | Editor | Value format | Browse keys | Edit keys | Notes |
 |--------|-------------|-------------|-----------|-------|

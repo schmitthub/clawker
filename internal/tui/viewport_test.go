@@ -3,7 +3,6 @@ package tui
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -71,7 +70,7 @@ func TestViewportModel_Update(t *testing.T) {
 	v = v.SetContent("some content")
 
 	// Send a generic key message — should not panic.
-	updated, cmd := v.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'j'}})
+	updated, cmd := v.Update(keyRune('j'))
 	_ = cmd
 	_ = updated.View()
 }

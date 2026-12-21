@@ -3,8 +3,8 @@ package tui
 import (
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textarea"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textarea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/schmitthub/clawker/internal/iostreams"
 	"github.com/schmitthub/clawker/internal/text"
@@ -82,13 +82,13 @@ func (m FormEditorModel) Update(msg tea.Msg) (FormEditorModel, tea.Cmd) {
 		}
 		return m, nil
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		switch {
 		case msg.String() == "ctrl+s":
 			m.confirmed = true
 			return m, nil
 
-		case IsEscape(msg), msg.String() == "ctrl+c":
+		case IsEscape(msg), msg.String() == keyCtrlC:
 			m.cancelled = true
 			return m, nil
 

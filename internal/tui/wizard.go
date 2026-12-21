@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 // WizardValues is a map of step ID to string value.
@@ -76,11 +76,11 @@ func newWizardModel(steps []WizardStep) wizardModel {
 }
 
 // ---------------------------------------------------------------------------
-// tea.Model implementation
+// Model implementation
 // ---------------------------------------------------------------------------
 
 func (m *wizardModel) Init() tea.Cmd {
-	cmds := []tea.Cmd{tea.WindowSize()}
+	cmds := []tea.Cmd{tea.RequestWindowSize}
 	if idx := m.currentStep; idx >= 0 && idx < len(m.steps) {
 		if cmd := m.steps[idx].Page.Init(); cmd != nil {
 			cmds = append(cmds, cmd)
@@ -89,31 +89,31 @@ func (m *wizardModel) Init() tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
-func (m *wizardModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m *wizardModel) Update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
 		m.propagateSize()
-		return m, nil
+		return nil
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		switch {
-		case msg.String() == "ctrl+c":
+		case msg.String() == keyCtrlC:
 			m.cancelled = true
-			return m, tea.Quit
+			return tea.Quit
 		case IsEscape(msg):
 			// If the current page handles Esc internally (e.g. exiting edit
 			// mode in a FieldBrowser), delegate instead of navigating back.
 			if eh, ok := m.currentPage().(EscapeHandler); ok && eh.HandlesEscape() {
-				return m, m.delegateToPage(msg)
+				return m.delegateToPage(msg)
 			}
-			return m, m.goBack()
+			return m.goBack()
 		}
 	}
 
 	// Delegate to current page.
-	return m, m.delegateToPage(msg)
+	return m.delegateToPage(msg)
 }
 
 func (m *wizardModel) View() string {
@@ -211,11 +211,7 @@ func (m *wizardModel) delegateToPage(msg tea.Msg) tea.Cmd {
 		return nil
 	}
 
-	page := m.steps[idx].Page
-	newModel, cmd := page.Update(msg)
-	if p, ok := newModel.(WizardPage); ok {
-		m.steps[idx].Page = p
-	}
+	cmd := m.steps[idx].Page.Update(msg)
 
 	// Check if the page signalled cancellation.
 	if cp, ok := m.steps[idx].Page.(CancelledPage); ok && cp.IsCancelled() {
@@ -296,7 +292,7 @@ func (m *wizardModel) helpBar() string {
 		return QuickHelp(s.HelpKeys...)
 	}
 	// Default: just esc/quit.
-	return QuickHelp("esc", "back", "ctrl+c", "quit")
+	return QuickHelp("esc", "back", keyCtrlC, "quit")
 }
 
 // ---------------------------------------------------------------------------
@@ -331,4 +327,4 @@ func filterQuit(cmd tea.Cmd) tea.Cmd {
 	}
 }
 
-var _ tea.Model = (*wizardModel)(nil)
+var _ Model = (*wizardModel)(nil)
