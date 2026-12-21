@@ -1,8 +1,8 @@
 package tui
 
 import (
-	"github.com/charmbracelet/bubbles/viewport"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/viewport"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/schmitthub/clawker/internal/iostreams"
 )
@@ -24,7 +24,7 @@ type ViewportModel struct {
 
 // NewViewport creates a new viewport with the given configuration.
 func NewViewport(cfg ViewportConfig) ViewportModel {
-	vp := viewport.New(cfg.Width, cfg.Height)
+	vp := viewport.New(viewport.WithWidth(cfg.Width), viewport.WithHeight(cfg.Height))
 	vp.Style = iostreams.PanelStyle
 	if cfg.Content != "" {
 		vp.SetContent(cfg.Content)
@@ -43,8 +43,8 @@ func (v ViewportModel) SetContent(s string) ViewportModel {
 
 // SetSize sets the viewport dimensions.
 func (v ViewportModel) SetSize(width, height int) ViewportModel {
-	v.viewport.Width = width
-	v.viewport.Height = height
+	v.viewport.SetWidth(width)
+	v.viewport.SetHeight(height)
 	return v
 }
 
@@ -88,20 +88,20 @@ func (v ViewportModel) Title() string {
 
 // Width returns the viewport width.
 func (v ViewportModel) Width() int {
-	return v.viewport.Width
+	return v.viewport.Width()
 }
 
 // Height returns the viewport height.
 func (v ViewportModel) Height() int {
-	return v.viewport.Height
+	return v.viewport.Height()
 }
 
-// Init implements tea.Model.
+// Init implements Model.
 func (v ViewportModel) Init() tea.Cmd {
 	return v.viewport.Init()
 }
 
-// Update implements tea.Model.
+// Update implements Model.
 func (v ViewportModel) Update(msg tea.Msg) (ViewportModel, tea.Cmd) {
 	var cmd tea.Cmd
 	v.viewport, cmd = v.viewport.Update(msg)

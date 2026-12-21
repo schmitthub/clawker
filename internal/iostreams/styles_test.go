@@ -1,6 +1,7 @@
 package iostreams
 
 import (
+	"image/color"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -9,45 +10,45 @@ import (
 func TestColorsAreDefined(t *testing.T) {
 	colors := []struct {
 		name  string
-		color string
+		color color.Color
 	}{
 		// Named colors (Layer 1)
-		{"ColorBurntOrange", string(ColorBurntOrange)},
-		{"ColorDeepSkyBlue", string(ColorDeepSkyBlue)},
-		{"ColorEmerald", string(ColorEmerald)},
-		{"ColorAmber", string(ColorAmber)},
-		{"ColorHotPink", string(ColorHotPink)},
-		{"ColorDimGray", string(ColorDimGray)},
-		{"ColorOrchid", string(ColorOrchid)},
-		{"ColorSkyBlue", string(ColorSkyBlue)},
-		{"ColorCharcoal", string(ColorCharcoal)},
-		{"ColorGold", string(ColorGold)},
-		{"ColorOnyx", string(ColorOnyx)},
-		{"ColorSalmon", string(ColorSalmon)},
-		{"ColorJet", string(ColorJet)},
-		{"ColorGunmetal", string(ColorGunmetal)},
-		{"ColorSilver", string(ColorSilver)},
+		{"ColorBurntOrange", ColorBurntOrange},
+		{"ColorDeepSkyBlue", ColorDeepSkyBlue},
+		{"ColorEmerald", ColorEmerald},
+		{"ColorAmber", ColorAmber},
+		{"ColorHotPink", ColorHotPink},
+		{"ColorDimGray", ColorDimGray},
+		{"ColorOrchid", ColorOrchid},
+		{"ColorSkyBlue", ColorSkyBlue},
+		{"ColorCharcoal", ColorCharcoal},
+		{"ColorGold", ColorGold},
+		{"ColorOnyx", ColorOnyx},
+		{"ColorSalmon", ColorSalmon},
+		{"ColorJet", ColorJet},
+		{"ColorGunmetal", ColorGunmetal},
+		{"ColorSilver", ColorSilver},
 		// Semantic theme (Layer 2)
-		{"ColorPrimary", string(ColorPrimary)},
-		{"ColorSecondary", string(ColorSecondary)},
-		{"ColorSuccess", string(ColorSuccess)},
-		{"ColorWarning", string(ColorWarning)},
-		{"ColorError", string(ColorError)},
-		{"ColorMuted", string(ColorMuted)},
-		{"ColorHighlight", string(ColorHighlight)},
-		{"ColorInfo", string(ColorInfo)},
-		{"ColorDisabled", string(ColorDisabled)},
-		{"ColorSelected", string(ColorSelected)},
-		{"ColorBorder", string(ColorBorder)},
-		{"ColorAccent", string(ColorAccent)},
-		{"ColorBg", string(ColorBg)},
-		{"ColorBgAlt", string(ColorBgAlt)},
-		{"ColorSubtle", string(ColorSubtle)},
+		{"ColorPrimary", ColorPrimary},
+		{"ColorSecondary", ColorSecondary},
+		{"ColorSuccess", ColorSuccess},
+		{"ColorWarning", ColorWarning},
+		{"ColorError", ColorError},
+		{"ColorMuted", ColorMuted},
+		{"ColorHighlight", ColorHighlight},
+		{"ColorInfo", ColorInfo},
+		{"ColorDisabled", ColorDisabled},
+		{"ColorSelected", ColorSelected},
+		{"ColorBorder", ColorBorder},
+		{"ColorAccent", ColorAccent},
+		{"ColorBg", ColorBg},
+		{"ColorBgAlt", ColorBgAlt},
+		{"ColorSubtle", ColorSubtle},
 	}
 
 	for _, tt := range colors {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.NotEmpty(t, tt.color, "%s should not be empty", tt.name)
+			assert.NotNil(t, tt.color, "%s should not be nil", tt.name)
 		})
 	}
 }

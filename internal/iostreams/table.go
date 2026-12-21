@@ -3,8 +3,8 @@ package iostreams
 import (
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/lipgloss/table"
+	"charm.land/lipgloss/v2"
+	"charm.land/lipgloss/v2/table"
 )
 
 // TableStyleFunc renders a cell's text with custom styling.
@@ -67,7 +67,7 @@ func (ios *IOStreams) RenderStyledTable(headers []string, rows [][]string, overr
 			}
 		})
 
-	return t.String()
+	return downsample(ios.ColorProfile(), t.String())
 }
 
 // overrideFor returns the matching override function for a cell, or nil.

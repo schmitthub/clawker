@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/schmitthub/clawker/internal/iostreams"
 	"github.com/schmitthub/clawker/internal/text"
@@ -420,10 +420,10 @@ func (m progressModel) Init() tea.Cmd {
 	return waitForProgressStep(m.eventCh)
 }
 
-func (m progressModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m progressModel) Update(msg tea.Msg) (progressModel, tea.Cmd) {
 	switch msg := msg.(type) {
-	case tea.KeyMsg:
-		if msg.Type == tea.KeyCtrlC {
+	case tea.KeyPressMsg:
+		if msg.String() == keyCtrlC {
 			m.interrupted = true
 			m.finished = true
 			return m, tea.Quit
@@ -865,20 +865,15 @@ func renderTreeSection(buf *strings.Builder, cs *iostreams.ColorScheme, cfg *Pro
 // ---------------------------------------------------------------------------
 
 func runProgressTTY(ios *iostreams.IOStreams, cfg ProgressDisplayConfig, eventCh <-chan ProgressStep) ProgressResult {
-	model := newProgressModel(ios, cfg, eventCh)
+	box := &boxed[progressModel]{model: newProgressModel(ios, cfg, eventCh)}
 	var opts []ProgramOption
 	if cfg.AltScreen {
 		opts = append(opts, WithAltScreen(true))
 	}
-	finalModel, err := RunProgram(ios, model, opts...)
-	if err != nil {
+	if err := RunProgram(ios, box, opts...); err != nil {
 		return ProgressResult{Err: fmt.Errorf("display error: %w", err)}
 	}
-
-	m, ok := finalModel.(progressModel)
-	if !ok {
-		return ProgressResult{Err: fmt.Errorf("unexpected model type")}
-	}
+	m := box.model
 
 	if m.interrupted {
 		return ProgressResult{Err: context.Canceled}

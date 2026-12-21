@@ -3,7 +3,7 @@ package tui
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/schmitthub/clawker/internal/iostreams"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -30,16 +30,16 @@ func TestWizard_StepNavigation(t *testing.T) {
 
 	assert.Equal(t, 0, model.currentStep)
 
-	model.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	model.Update(keyCode(tea.KeyEnter))
 	assert.Equal(t, 1, model.currentStep, "should advance to step 1 after confirming step 0")
 
-	model.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	model.Update(keyCode(tea.KeyEnter))
 	assert.Equal(t, 2, model.currentStep, "should advance to step 2 after confirming step 1")
 
-	model.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	model.Update(keyCode(tea.KeyEsc))
 	assert.Equal(t, 1, model.currentStep, "should go back to step 1 on Esc")
 
-	model.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	model.Update(keyCode(tea.KeyEsc))
 	assert.Equal(t, 0, model.currentStep, "should go back to step 0 on Esc")
 }
 
@@ -65,13 +65,13 @@ func TestWizard_ConditionalSkip(t *testing.T) {
 
 	// Step 0: ConfirmField with defaultYes=false, so value is "no".
 	assert.Equal(t, 0, model.currentStep)
-	model.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	model.Update(keyCode(tea.KeyEnter))
 
 	// Step 1 should be skipped (build == "no"), so we jump to step 2.
 	assert.Equal(t, 2, model.currentStep, "step 1 should be skipped when build=no")
 
 	// Go back with Esc — should skip step 1 going backwards too.
-	model.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	model.Update(keyCode(tea.KeyEsc))
 	assert.Equal(t, 0, model.currentStep, "should skip step 1 and go back to step 0")
 }
 
@@ -90,7 +90,7 @@ func TestWizard_Cancel(t *testing.T) {
 	model.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 
 	// On the first step, press Esc — should cancel the wizard.
-	_, cmd := model.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	cmd := model.Update(keyCode(tea.KeyEsc))
 	assert.True(t, model.cancelled, "Esc on first step should cancel")
 	assert.False(t, model.submitted, "cancelled wizard should not be submitted")
 
@@ -115,11 +115,11 @@ func TestWizard_CtrlC(t *testing.T) {
 	model.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 
 	// Advance to step 1 first.
-	model.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	model.Update(keyCode(tea.KeyEnter))
 	assert.Equal(t, 1, model.currentStep)
 
 	// Press Ctrl+C.
-	_, cmd := model.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	cmd := model.Update(keyCtrl('c'))
 	assert.True(t, model.cancelled, "Ctrl+C should cancel")
 	assert.False(t, model.submitted, "Ctrl+C should not submit")
 
@@ -150,16 +150,16 @@ func TestWizard_SubmitCollectsValues(t *testing.T) {
 
 	// Step 0: Confirm build (defaultYes=true, so value is "yes").
 	assert.Equal(t, 0, model.currentStep)
-	model.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	model.Update(keyCode(tea.KeyEnter))
 	assert.Equal(t, 1, model.currentStep)
 
 	// Step 1: Select flavor — navigate down to "Chocolate" and confirm.
-	model.Update(tea.KeyMsg{Type: tea.KeyDown})
-	model.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	model.Update(keyCode(tea.KeyDown))
+	model.Update(keyCode(tea.KeyEnter))
 	assert.Equal(t, 2, model.currentStep)
 
 	// Step 2: Confirm submit — last step, submitting completes the wizard.
-	_, cmd := model.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	cmd := model.Update(keyCode(tea.KeyEnter))
 
 	assert.True(t, model.submitted, "wizard should be submitted after confirming last step")
 	assert.False(t, model.cancelled, "submitted wizard should not be cancelled")
@@ -192,7 +192,7 @@ func TestWizard_NavBarUpdates(t *testing.T) {
 	assert.Equal(t, StepActiveState, steps2[0].State, "step 0 should be active initially")
 	assert.Equal(t, StepPendingState, steps2[1].State, "step 1 should be pending initially")
 
-	model.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	model.Update(keyCode(tea.KeyEnter))
 
 	steps2 = model.buildStepperSteps()
 	assert.Equal(t, StepCompleteState, steps2[0].State, "step 0 should be complete after confirming")
@@ -283,24 +283,24 @@ func TestWizard_SkipIfReevaluation(t *testing.T) {
 
 	// Step 0: Default is "No" (index 1). Confirm without changing.
 	assert.Equal(t, 0, model.currentStep)
-	model.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	model.Update(keyCode(tea.KeyEnter))
 
 	// Step 1 should be skipped (build == "No"), land on step 2.
 	assert.Equal(t, 2, model.currentStep, "step 1 should be skipped when build=No")
 
 	// Go back to step 0 (skip step 1 backwards).
-	model.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	model.Update(keyCode(tea.KeyEsc))
 	assert.Equal(t, 0, model.currentStep, "should go back to step 0")
 
 	// Change to "Yes" (navigate up to index 0).
-	model.Update(tea.KeyMsg{Type: tea.KeyUp})
-	model.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	model.Update(keyCode(tea.KeyUp))
+	model.Update(keyCode(tea.KeyEnter))
 
 	// Now step 1 should NOT be skipped (build == "Yes"), so we land on step 1.
 	assert.Equal(t, 1, model.currentStep, "step 1 should be visible after changing build to Yes")
 
 	// Confirm step 1.
-	model.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	model.Update(keyCode(tea.KeyEnter))
 	assert.Equal(t, 2, model.currentStep, "should advance to step 2")
 }
 
@@ -322,13 +322,13 @@ func TestWizard_TextFieldInWizard(t *testing.T) {
 	assert.Equal(t, 0, model.currentStep)
 
 	// Press Enter to confirm the text field with default value.
-	model.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	model.Update(keyCode(tea.KeyEnter))
 	assert.Equal(t, 1, model.currentStep, "should advance to step 1 after confirming text field")
 
 	assert.Equal(t, "my-project", model.values["name"], "text field should have default value")
 
 	// Confirm submit.
-	_, cmd := model.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	cmd := model.Update(keyCode(tea.KeyEnter))
 	assert.True(t, model.submitted, "wizard should be submitted")
 	require.NotNil(t, cmd)
 }
@@ -397,7 +397,7 @@ func TestBrowserPage_DoneKey(t *testing.T) {
 	bp := page.(*browserPage)
 
 	// "s" should complete the page.
-	page.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'s'}})
+	page.Update(keyRune('s'))
 	assert.True(t, bp.done, "done key 's' should mark the page as complete")
 	assert.True(t, page.IsComplete(), "IsComplete should return true after done key")
 }
@@ -410,7 +410,7 @@ func TestBrowserPage_CancelKey(t *testing.T) {
 	bp := page.(*browserPage)
 
 	// "q" should cancel the page.
-	page.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}})
+	page.Update(keyRune('q'))
 	assert.True(t, bp.cancelled, "cancel key 'q' should mark the page as cancelled")
 	assert.False(t, page.IsComplete(), "cancelled page should not be complete")
 
@@ -428,10 +428,10 @@ func TestBrowserPage_NoKeysConfigured(t *testing.T) {
 	bp := page.(*browserPage)
 
 	// Neither "s" nor "q" should trigger done/cancel when no keys configured.
-	page.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'s'}})
+	page.Update(keyRune('s'))
 	assert.False(t, bp.done, "'s' should not complete page when no done key configured")
 
-	page.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}})
+	page.Update(keyRune('q'))
 	assert.False(t, bp.cancelled, "'q' should not cancel page when no cancel key configured")
 }
 
@@ -442,7 +442,7 @@ func TestBrowserPage_Reset(t *testing.T) {
 	page.Init()
 	bp := page.(*browserPage)
 
-	page.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'s'}})
+	page.Update(keyRune('s'))
 	assert.True(t, bp.done)
 
 	// Reset should clear both done and cancelled.
@@ -467,11 +467,11 @@ func TestWizard_BrowserPageCancelKey(t *testing.T) {
 	model.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 
 	// Advance past confirm step.
-	model.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	model.Update(keyCode(tea.KeyEnter))
 	assert.Equal(t, 1, model.currentStep)
 
 	// Press "q" — should cancel the wizard.
-	_, cmd := model.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}})
+	cmd := model.Update(keyRune('q'))
 	assert.True(t, model.cancelled, "cancel key on browser page should cancel wizard")
 	assert.False(t, model.submitted, "cancelled wizard should not be submitted")
 	require.NotNil(t, cmd)
@@ -495,7 +495,7 @@ func TestWizard_BrowserPageDoneKey(t *testing.T) {
 	model.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 
 	// Press "s" — should complete the page and submit (last step).
-	_, cmd := model.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'s'}})
+	cmd := model.Update(keyRune('s'))
 	assert.True(t, model.submitted, "done key should submit wizard when on last step")
 	assert.False(t, model.cancelled, "done key should not cancel wizard")
 	require.NotNil(t, cmd)

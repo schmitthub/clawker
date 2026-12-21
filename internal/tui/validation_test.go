@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -22,18 +22,15 @@ func TestKVEditor_AddKeyMatchingMergedEntry(t *testing.T) {
 
 	// Add FOO again — the editor must not block this. The user may intend
 	// to save this value to a different layer than the existing FOO.
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
-	kv := updated.(KVEditorModel)
+	kv, _ := m.Update(keyRune('a'))
 	kv.input.SetValue("FOO")
-	updated, _ = kv.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	kv = updated.(KVEditorModel)
+	kv, _ = kv.Update(keyCode(tea.KeyEnter))
 
 	assert.Equal(t, kvAddingVal, kv.state, "should advance to value entry")
 	assert.Empty(t, kv.Err())
 
 	kv.input.SetValue("new-value")
-	updated, _ = kv.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	kv = updated.(KVEditorModel)
+	kv, _ = kv.Update(keyCode(tea.KeyEnter))
 	assert.Equal(t, kvBrowsing, kv.state)
 	assert.Len(t, kv.pairs, 2)
 }
@@ -43,11 +40,9 @@ func TestKVEditor_RenameKeyToExistingName(t *testing.T) {
 	require.Len(t, m.pairs, 2)
 
 	// Rename BAZ to FOO — editor must not block this.
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'E'}})
-	kv := updated.(KVEditorModel)
+	kv, _ := m.Update(keyRune('E'))
 	kv.input.SetValue("FOO")
-	updated, _ = kv.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	kv = updated.(KVEditorModel)
+	kv, _ = kv.Update(keyCode(tea.KeyEnter))
 
 	assert.Equal(t, kvBrowsing, kv.state)
 	assert.Equal(t, "FOO", kv.pairs[0].Key)
@@ -82,8 +77,7 @@ func TestKVEditor_ExternalValidatorBlocksConfirm(t *testing.T) {
 	m := NewKVEditor("env", "FOO: bar", WithKVValidator(validator))
 
 	// Try to confirm (Enter in browsing state).
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	kv := updated.(KVEditorModel)
+	kv, _ := m.Update(keyCode(tea.KeyEnter))
 
 	assert.False(t, kv.IsConfirmed())
 	assert.Equal(t, "map is invalid", kv.Err())
@@ -95,13 +89,11 @@ func TestKVEditor_ErrorClearedOnNextKey(t *testing.T) {
 		return fmt.Errorf("nope")
 	}
 	m := NewKVEditor("env", "FOO: bar", WithKVValidator(validator))
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	kv := updated.(KVEditorModel)
+	kv, _ := m.Update(keyCode(tea.KeyEnter))
 	require.NotEmpty(t, kv.Err())
 
 	// Any key clears the error.
-	updated, _ = kv.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
-	kv = updated.(KVEditorModel)
+	kv, _ = kv.Update(keyRune('a'))
 	assert.Equal(t, "", kv.Err())
 }
 
@@ -115,7 +107,7 @@ func TestListEditor_ExternalValidatorBlocksConfirm(t *testing.T) {
 	}
 	m := NewListEditor("packages", "git", WithListValidator(validator))
 
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m, _ = m.Update(keyCode(tea.KeyEnter))
 
 	assert.False(t, m.IsConfirmed())
 	assert.Equal(t, "list is invalid", m.Err())
@@ -127,11 +119,11 @@ func TestListEditor_ErrorClearedOnNextKey(t *testing.T) {
 		return fmt.Errorf("nope")
 	}
 	m := NewListEditor("packages", "git", WithListValidator(validator))
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m, _ = m.Update(keyCode(tea.KeyEnter))
 	require.NotEmpty(t, m.Err())
 
 	// Any browsing key clears the error.
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	m, _ = m.Update(keyCode(tea.KeyDown))
 	assert.Equal(t, "", m.Err())
 }
 
@@ -145,7 +137,7 @@ func TestTextareaEditor_ExternalValidatorBlocksConfirm(t *testing.T) {
 	}
 	m := NewTextareaEditor("script", "echo hello", WithTextareaValidator(validator))
 
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
+	m, _ = m.Update(keyCtrl('s'))
 
 	assert.False(t, m.IsConfirmed())
 	assert.Equal(t, "content is invalid", m.Err())
@@ -157,11 +149,11 @@ func TestTextareaEditor_ErrorClearedOnNextKey(t *testing.T) {
 		return fmt.Errorf("nope")
 	}
 	m := NewTextareaEditor("script", "echo hello", WithTextareaValidator(validator))
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
+	m, _ = m.Update(keyCtrl('s'))
 	require.NotEmpty(t, m.Err())
 
 	// Type any character — error should clear.
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'x'}})
+	m, _ = m.Update(keyRune('x'))
 	assert.Equal(t, "", m.Err())
 }
 
@@ -191,12 +183,12 @@ func TestFieldBrowser_ValidatorWiredToListEditor(t *testing.T) {
 	m := NewFieldBrowser(cfg)
 
 	// Enter edit on the list field.
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m.Update(keyCode(tea.KeyEnter))
 	require.Equal(t, bsStateEdit, m.state)
 	require.Equal(t, ekList, m.editKind)
 
 	// Try to confirm the list — validator should fire.
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m.Update(keyCode(tea.KeyEnter))
 
 	assert.True(t, validatorCalled, "validator should be called on list confirm")
 	assert.False(t, m.listEditor.IsConfirmed(), "list should not confirm when validator rejects")
@@ -226,12 +218,12 @@ func TestFieldBrowser_ValidatorWiredToKVEditor(t *testing.T) {
 	m := NewFieldBrowser(cfg)
 
 	// Enter edit.
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m.Update(keyCode(tea.KeyEnter))
 	require.Equal(t, bsStateEdit, m.state)
 	require.Equal(t, ekKV, m.editKind)
 
 	// Try to confirm — validator should fire.
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m.Update(keyCode(tea.KeyEnter))
 
 	assert.True(t, validatorCalled, "validator should be called on KV confirm")
 	assert.False(t, m.kvEditor.IsConfirmed(), "KV editor should not confirm when validator rejects")
@@ -260,12 +252,12 @@ func TestFieldBrowser_ValidatorWiredToTextareaEditor(t *testing.T) {
 	m := NewFieldBrowser(cfg)
 
 	// Enter edit.
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m.Update(keyCode(tea.KeyEnter))
 	require.Equal(t, bsStateEdit, m.state)
 	require.Equal(t, ekTextarea, m.editKind)
 
 	// Try to save with Ctrl+S — validator should fire.
-	m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
+	m.Update(keyCtrl('s'))
 
 	assert.True(t, validatorCalled, "validator should be called on textarea save")
 	assert.False(t, m.taEditor.IsConfirmed(), "textarea should not confirm when validator rejects")
@@ -294,12 +286,12 @@ func TestFieldBrowser_ValidatorWiredToTextField(t *testing.T) {
 	m := NewFieldBrowser(cfg)
 
 	// Enter edit.
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m.Update(keyCode(tea.KeyEnter))
 	require.Equal(t, bsStateEdit, m.state)
 	require.Equal(t, ekText, m.editKind)
 
 	// Try to confirm — validator should fire.
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m.Update(keyCode(tea.KeyEnter))
 
 	assert.True(t, validatorCalled, "validator should be called on text field confirm")
 	assert.False(t, m.textField.IsConfirmed(), "text field should not confirm when validator rejects")
@@ -328,12 +320,12 @@ func TestFieldBrowser_ValidatorWiredToSelectEditor(t *testing.T) {
 	m := NewFieldBrowser(cfg)
 
 	// Enter edit on the bool field (uses SelectField).
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m.Update(keyCode(tea.KeyEnter))
 	require.Equal(t, bsStateEdit, m.state)
 	require.Equal(t, ekSelect, m.editKind)
 
 	// Confirm selection — validator should fire at FieldBrowser level.
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m.Update(keyCode(tea.KeyEnter))
 
 	assert.True(t, validatorCalled, "validator should be called on select confirm")
 	// Validator rejection returns to browse with error shown.

@@ -1,13 +1,13 @@
 package tui
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 // WizardPage is the interface that wizard steps must satisfy.
-// Any tea.Model that can report completion and extract a value works as a page.
+// Any Model that can report completion and extract a value works as a page.
 type WizardPage interface {
-	tea.Model
+	Model
 	// IsComplete returns true when the page is done and the wizard should advance.
 	IsComplete() bool
 	// Value returns the collected value as a string. Empty for pages that
@@ -43,10 +43,10 @@ func (p *selectPage) Init() tea.Cmd    { return p.field.Init() }
 func (p *selectPage) View() string     { return p.field.View() }
 func (p *selectPage) IsComplete() bool { return p.field.IsConfirmed() }
 func (p *selectPage) Value() string    { return p.field.Value() }
-func (p *selectPage) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	f, cmd := p.field.Update(msg)
-	p.field = f
-	return p, cmd
+func (p *selectPage) Update(msg tea.Msg) tea.Cmd {
+	var cmd tea.Cmd
+	p.field, cmd = p.field.Update(msg)
+	return cmd
 }
 
 func (p *selectPage) SetSize(w, h int) { p.field = p.field.SetSize(w, h) }
@@ -81,10 +81,10 @@ func (p *textPage) Init() tea.Cmd    { return p.field.Init() }
 func (p *textPage) View() string     { return p.field.View() }
 func (p *textPage) IsComplete() bool { return p.field.IsConfirmed() }
 func (p *textPage) Value() string    { return p.field.Value() }
-func (p *textPage) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	f, cmd := p.field.Update(msg)
-	p.field = f
-	return p, cmd
+func (p *textPage) Update(msg tea.Msg) tea.Cmd {
+	var cmd tea.Cmd
+	p.field, cmd = p.field.Update(msg)
+	return cmd
 }
 
 func (p *textPage) SetSize(w, h int) { p.field = p.field.SetSize(w, h) }
@@ -118,10 +118,10 @@ func (p *confirmPage) Init() tea.Cmd    { return p.field.Init() }
 func (p *confirmPage) View() string     { return p.field.View() }
 func (p *confirmPage) IsComplete() bool { return p.field.IsConfirmed() }
 func (p *confirmPage) Value() string    { return p.field.Value() }
-func (p *confirmPage) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	f, cmd := p.field.Update(msg)
-	p.field = f
-	return p, cmd
+func (p *confirmPage) Update(msg tea.Msg) tea.Cmd {
+	var cmd tea.Cmd
+	p.field, cmd = p.field.Update(msg)
+	return cmd
 }
 
 func (p *confirmPage) SetSize(w, h int) { p.field = p.field.SetSize(w, h) }
@@ -178,31 +178,25 @@ func (p *browserPage) IsComplete() bool  { return p.done }
 func (p *browserPage) IsCancelled() bool { return p.cancelled }
 func (p *browserPage) Value() string     { return "" }
 
-func (p *browserPage) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (p *browserPage) Update(msg tea.Msg) tea.Cmd {
 	// Intercept configured keys in browse mode before they reach the browser.
-	if km, ok := msg.(tea.KeyMsg); ok && p.browser.InBaseState() {
-		k := km.String()
-		if p.doneKey != "" && k == p.doneKey {
+	if km, ok := msg.(tea.KeyPressMsg); ok && p.browser.InBaseState() {
+		switch k := km.String(); {
+		case p.doneKey != "" && k == p.doneKey:
 			p.done = true
-			return p, nil
-		}
-		if p.cancelKey != "" && k == p.cancelKey {
+			return nil
+		case p.cancelKey != "" && k == p.cancelKey:
 			p.cancelled = true
-			return p, nil
+			return nil
 		}
 	}
 
-	newModel, cmd := p.browser.Update(msg)
-	if bm, ok := newModel.(*FieldBrowserModel); ok {
-		p.browser = bm
-	}
-
-	return p, filterQuit(cmd)
+	return filterQuit(p.browser.Update(msg))
 }
 
 func (p *browserPage) SetSize(w, h int) {
 	// FieldBrowserModel handles WindowSizeMsg internally via Update.
-	p.browser.Update(tea.WindowSizeMsg{Width: w, Height: h}) //nolint:errcheck
+	p.browser.Update(tea.WindowSizeMsg{Width: w, Height: h})
 }
 
 // HandlesEscape implements EscapeHandler. Returns true when the browser is

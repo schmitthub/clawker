@@ -996,8 +996,8 @@ See `internal/config/AGENTS.md` for detailed test helper documentation.
 | `gopkg.in/yaml.v3` | YAML configuration parsing |
 | `github.com/moby/moby` | Docker SDK |
 | `github.com/rs/zerolog` | Structured logging |
-| `github.com/charmbracelet/bubbletea` | Terminal UI framework (TUI package only) |
-| `github.com/charmbracelet/bubbles` | TUI components — spinner, viewport, key (TUI package only) |
-| `github.com/charmbracelet/lipgloss` | Terminal styling (iostreams package only) |
+| `charm.land/bubbletea/v2` | Terminal UI framework (TUI package only) |
+| `charm.land/bubbles/v2` | TUI components — spinner, viewport, key (TUI package only) |
+| `charm.land/lipgloss/v2` | Terminal styling (iostreams package only) |
 | `github.com/go-git/go-git/v6` | Git operations (git package only) |
 | `golang.org/x/term` | Terminal capabilities (term package only) |

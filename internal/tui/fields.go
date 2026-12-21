@@ -3,8 +3,8 @@ package tui
 import (
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/schmitthub/clawker/internal/iostreams"
 	"github.com/schmitthub/clawker/internal/text"
@@ -73,12 +73,12 @@ func (f SelectField) Init() tea.Cmd {
 // Enter confirms the selection and sends tea.Quit for standalone use.
 func (f SelectField) Update(msg tea.Msg) (SelectField, tea.Cmd) {
 	switch msg := msg.(type) {
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		switch {
 		case IsEnter(msg):
 			f.confirmed = true
 			return f, tea.Quit
-		case msg.String() == "ctrl+c":
+		case msg.String() == keyCtrlC:
 			return f, tea.Quit
 		default:
 			var cmd tea.Cmd
@@ -245,7 +245,7 @@ func (f TextField) Init() tea.Cmd {
 // All other keys are delegated to the underlying textinput.
 func (f TextField) Update(msg tea.Msg) (TextField, tea.Cmd) {
 	switch msg := msg.(type) {
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		switch {
 		case IsEnter(msg):
 			// Clear any previous error
@@ -270,7 +270,7 @@ func (f TextField) Update(msg tea.Msg) (TextField, tea.Cmd) {
 			f.confirmed = true
 			return f, tea.Quit
 
-		case msg.String() == "ctrl+c":
+		case msg.String() == keyCtrlC:
 			return f, tea.Quit
 		}
 	}
@@ -326,7 +326,7 @@ func (f TextField) SetSize(w, h int) TextField {
 	if inputWidth < 1 {
 		inputWidth = 1
 	}
-	f.input.Width = inputWidth
+	f.input.SetWidth(inputWidth)
 	return f
 }
 
@@ -360,12 +360,12 @@ func (f ConfirmField) Init() tea.Cmd {
 // Enter confirms. 'y' sets true, 'n' sets false.
 func (f ConfirmField) Update(msg tea.Msg) (ConfirmField, tea.Cmd) {
 	switch msg := msg.(type) {
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		switch {
 		case IsEnter(msg):
 			f.confirmed = true
 			return f, tea.Quit
-		case msg.String() == "ctrl+c":
+		case msg.String() == keyCtrlC:
 			return f, tea.Quit
 		case IsLeft(msg), IsRight(msg), IsTab(msg):
 			f.value = !f.value

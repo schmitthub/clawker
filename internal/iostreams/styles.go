@@ -1,6 +1,6 @@
 package iostreams
 
-import "github.com/charmbracelet/lipgloss"
+import "charm.land/lipgloss/v2"
 
 // ─── Named Colors ─────────────────────────────────────────────────
 // Canonical color values by X11/CSS name (or nearest recognized name).

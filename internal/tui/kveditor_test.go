@@ -3,7 +3,7 @@ package tui
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -26,16 +26,14 @@ func TestKVEditor_EmptyInput(t *testing.T) {
 
 func TestKVEditor_EnterConfirms(t *testing.T) {
 	m := NewKVEditor("env", "KEY: val")
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	kv := updated.(KVEditorModel)
+	kv, _ := m.Update(keyCode(tea.KeyEnter))
 	assert.True(t, kv.IsConfirmed())
 	assert.False(t, kv.IsCancelled())
 }
 
 func TestKVEditor_EscCancels(t *testing.T) {
 	m := NewKVEditor("env", "KEY: val")
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
-	kv := updated.(KVEditorModel)
+	kv, _ := m.Update(keyCode(tea.KeyEsc))
 	assert.True(t, kv.IsCancelled())
 	assert.False(t, kv.IsConfirmed())
 }
@@ -45,8 +43,7 @@ func TestKVEditor_DeletePair(t *testing.T) {
 	require.Len(t, m.pairs, 3)
 
 	// Delete first pair (cursor at 0).
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'d'}})
-	kv := updated.(KVEditorModel)
+	kv, _ := m.Update(keyRune('d'))
 	require.Len(t, kv.pairs, 2)
 	assert.Equal(t, "B", kv.pairs[0].Key)
 }
@@ -55,21 +52,18 @@ func TestKVEditor_AddPair(t *testing.T) {
 	m := NewKVEditor("env", "")
 
 	// Press 'a' to start adding.
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
-	kv := updated.(KVEditorModel)
+	kv, _ := m.Update(keyRune('a'))
 	assert.Equal(t, kvAddingKey, kv.state)
 
 	// Type key name and confirm.
 	kv.input.SetValue("NEW_KEY")
-	updated, _ = kv.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	kv = updated.(KVEditorModel)
+	kv, _ = kv.Update(keyCode(tea.KeyEnter))
 	assert.Equal(t, kvAddingVal, kv.state)
 	assert.Equal(t, "NEW_KEY", kv.pendingKey)
 
 	// Type value and confirm.
 	kv.input.SetValue("new_val")
-	updated, _ = kv.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	kv = updated.(KVEditorModel)
+	kv, _ = kv.Update(keyCode(tea.KeyEnter))
 	assert.Equal(t, kvBrowsing, kv.state)
 	require.Len(t, kv.pairs, 1)
 	assert.Equal(t, "NEW_KEY", kv.pairs[0].Key)
@@ -93,14 +87,12 @@ func TestKVEditor_EditValue(t *testing.T) {
 	require.Len(t, m.pairs, 1)
 
 	// Press 'e' to edit value.
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}})
-	kv := updated.(KVEditorModel)
+	kv, _ := m.Update(keyRune('e'))
 	assert.Equal(t, kvEditingVal, kv.state)
 
 	// Change value and confirm.
 	kv.input.SetValue("new")
-	updated, _ = kv.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	kv = updated.(KVEditorModel)
+	kv, _ = kv.Update(keyCode(tea.KeyEnter))
 	assert.Equal(t, kvBrowsing, kv.state)
 	assert.Equal(t, "new", kv.pairs[0].Value)
 }
@@ -109,22 +101,19 @@ func TestKVEditor_EditKey(t *testing.T) {
 	m := NewKVEditor("env", "OLD_KEY: val")
 
 	// Press 'E' to edit key.
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'E'}})
-	kv := updated.(KVEditorModel)
+	kv, _ := m.Update(keyRune('E'))
 	assert.Equal(t, kvEditingKey, kv.state)
 
 	// Change key and confirm.
 	kv.input.SetValue("NEW_KEY")
-	updated, _ = kv.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	kv = updated.(KVEditorModel)
+	kv, _ = kv.Update(keyCode(tea.KeyEnter))
 	assert.Equal(t, kvBrowsing, kv.state)
 	assert.Equal(t, "NEW_KEY", kv.pairs[0].Key)
 }
 
 func TestKVEditor_WindowSizeMsg(t *testing.T) {
 	m := NewKVEditor("env", "KEY: val")
-	updated, _ := m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
-	kv := updated.(KVEditorModel)
+	kv, _ := m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 	assert.Equal(t, 120, kv.width)
 	assert.Equal(t, 40, kv.height)
 }
@@ -149,13 +138,11 @@ func TestKVEditor_EscFromEditReturnsToBrowsing(t *testing.T) {
 	m := NewKVEditor("env", "KEY: val")
 
 	// Enter edit mode.
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}})
-	kv := updated.(KVEditorModel)
+	kv, _ := m.Update(keyRune('e'))
 	require.Equal(t, kvEditingVal, kv.state)
 
 	// Escape from edit.
-	updated, _ = kv.Update(tea.KeyMsg{Type: tea.KeyEsc})
-	kv = updated.(KVEditorModel)
+	kv, _ = kv.Update(keyCode(tea.KeyEsc))
 	assert.Equal(t, kvBrowsing, kv.state)
 	assert.False(t, kv.IsCancelled(), "esc from inline edit should not cancel the whole editor")
 }

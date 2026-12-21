@@ -3,7 +3,7 @@ package tui
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -230,12 +230,12 @@ func TestListModel_Update(t *testing.T) {
 	})
 
 	// Test down key
-	downMsg := tea.KeyMsg{Type: tea.KeyDown}
+	downMsg := keyCode(tea.KeyDown)
 	list, _ = list.Update(downMsg)
 	assert.Equal(t, 1, list.SelectedIndex())
 
 	// Test up key
-	upMsg := tea.KeyMsg{Type: tea.KeyUp}
+	upMsg := keyCode(tea.KeyUp)
 	list, _ = list.Update(upMsg)
 	assert.Equal(t, 0, list.SelectedIndex())
 }
@@ -244,7 +244,7 @@ func TestListModel_Update_Empty(t *testing.T) {
 	list := NewList(DefaultListConfig())
 
 	// Should handle empty list gracefully
-	downMsg := tea.KeyMsg{Type: tea.KeyDown}
+	downMsg := keyCode(tea.KeyDown)
 	list, _ = list.Update(downMsg)
 	assert.Equal(t, 0, list.SelectedIndex())
 }

@@ -5,16 +5,16 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 	"gopkg.in/yaml.v3"
 
 	"github.com/schmitthub/clawker/internal/iostreams"
 	"github.com/schmitthub/clawker/internal/text"
 )
 
-// Compile-time check: KVEditorModel satisfies FieldEditor.
-var _ FieldEditor = KVEditorModel{}
+// kvInputMargin is the width that the text input leaves for indentation.
+const kvInputMargin = 8
 
 // kvEditorState tracks what the user is doing in the KV editor.
 type kvEditorState int
@@ -72,7 +72,7 @@ func WithKVValidator(fn func(string) error) KVEditorOption {
 func NewKVEditor(label string, value string, opts ...KVEditorOption) KVEditorModel {
 	ti := textinput.New()
 	ti.Focus()
-	ti.Width = 60
+	ti.SetWidth(defaultEditorInputWidth)
 
 	var parseErr string
 	var m map[string]string
@@ -110,133 +110,99 @@ func NewKVEditor(label string, value string, opts ...KVEditorOption) KVEditorMod
 
 func (m KVEditorModel) Init() tea.Cmd { return nil }
 
-func (m KVEditorModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	switch msg := msg.(type) {
-	case tea.WindowSizeMsg:
-		m.width = msg.Width
-		m.height = msg.Height
-		inputWidth := msg.Width - 8
-		if inputWidth < 1 {
-			inputWidth = 1
-		}
-		m.input.Width = inputWidth
+func (m KVEditorModel) Update(msg tea.Msg) (KVEditorModel, tea.Cmd) {
+	if size, ok := msg.(tea.WindowSizeMsg); ok {
+		m.width = size.Width
+		m.height = size.Height
+		m.input.SetWidth(max(size.Width-kvInputMargin, 1))
 		return m, nil
 	}
 
-	switch m.state {
-	case kvBrowsing:
+	if m.state == kvBrowsing {
 		return m.updateBrowsing(msg)
-	default:
-		return m.updateEditing(msg)
 	}
+	return m.updateEditing(msg)
 }
 
-func (m KVEditorModel) updateBrowsing(msg tea.Msg) (tea.Model, tea.Cmd) {
-	switch msg := msg.(type) {
-	case tea.KeyMsg:
-		// Any key clears the previous error so it doesn't linger.
-		m.errMsg = ""
+func (m KVEditorModel) updateBrowsing(msg tea.Msg) (KVEditorModel, tea.Cmd) {
+	key, ok := msg.(tea.KeyPressMsg)
+	if !ok {
+		return m, nil
+	}
+	// Any key clears the previous error so it doesn't linger.
+	m.errMsg = ""
 
-		switch {
-		case IsEnter(msg):
-			// Run external validator before confirming.
-			if m.validator != nil {
-				if err := m.validator(m.Value()); err != nil {
-					m.errMsg = err.Error()
-					return m, nil
-				}
-			}
-			m.confirmed = true
-			return m, nil
-
-		case IsEscape(msg), msg.String() == "ctrl+c":
-			m.cancelled = true
-			return m, nil
-
-		case IsUp(msg):
-			if m.cursor > 0 {
-				m.cursor--
-			}
-
-		case IsDown(msg):
-			if m.cursor < len(m.pairs)-1 {
-				m.cursor++
-			}
-
-		case msg.String() == "e":
-			// Edit value of selected pair.
-			if len(m.pairs) > 0 {
-				m.state = kvEditingVal
-				m.input.SetValue(m.pairs[m.cursor].Value)
-				m.input.CursorEnd()
-				return m, textinput.Blink
-			}
-
-		case msg.String() == "E":
-			// Edit key of selected pair.
-			if len(m.pairs) > 0 {
-				m.state = kvEditingKey
-				m.input.SetValue(m.pairs[m.cursor].Key)
-				m.input.CursorEnd()
-				return m, textinput.Blink
-			}
-
-		case msg.String() == "a":
-			m.state = kvAddingKey
-			m.pendingKey = ""
-			m.input.SetValue("")
-			m.input.Placeholder = "key"
-			return m, textinput.Blink
-
-		case msg.String() == "d", msg.String() == "backspace":
-			if len(m.pairs) > 0 {
-				m.pairs = append(m.pairs[:m.cursor], m.pairs[m.cursor+1:]...)
-				if m.cursor >= len(m.pairs) && m.cursor > 0 {
-					m.cursor--
-				}
-			}
-		}
+	switch {
+	case IsEnter(key):
+		return m.confirm(), nil
+	case IsEscape(key), key.String() == keyCtrlC:
+		m.cancelled = true
+	case IsUp(key):
+		m.cursor = max(m.cursor-1, 0)
+	case IsDown(key):
+		m.cursor = max(min(m.cursor+1, len(m.pairs)-1), 0)
+	case key.String() == "e":
+		return m.startPairEdit(kvEditingVal)
+	case key.String() == "E":
+		return m.startPairEdit(kvEditingKey)
+	case key.String() == "a":
+		m.state = kvAddingKey
+		m.pendingKey = ""
+		m.input.SetValue("")
+		m.input.Placeholder = "key"
+		return m, textinput.Blink
+	case key.String() == "d", key.String() == keyBackspace:
+		return m.deletePair(), nil
 	}
 	return m, nil
 }
 
-func (m KVEditorModel) updateEditing(msg tea.Msg) (tea.Model, tea.Cmd) {
-	switch msg := msg.(type) {
-	case tea.KeyMsg:
+// confirm runs the external validator and accepts the edit when it passes.
+func (m KVEditorModel) confirm() KVEditorModel {
+	if m.validator != nil {
+		if err := m.validator(m.Value()); err != nil {
+			m.errMsg = err.Error()
+			return m
+		}
+	}
+	m.confirmed = true
+	return m
+}
+
+// startPairEdit opens the text input on the key or the value of the selected pair.
+func (m KVEditorModel) startPairEdit(state kvEditorState) (KVEditorModel, tea.Cmd) {
+	if len(m.pairs) == 0 {
+		return m, nil
+	}
+	current := m.pairs[m.cursor].Value
+	if state == kvEditingKey {
+		current = m.pairs[m.cursor].Key
+	}
+	m.state = state
+	m.input.SetValue(current)
+	m.input.CursorEnd()
+	return m, textinput.Blink
+}
+
+// deletePair removes the selected pair and keeps the cursor in range.
+func (m KVEditorModel) deletePair() KVEditorModel {
+	if len(m.pairs) == 0 {
+		return m
+	}
+	m.pairs = append(m.pairs[:m.cursor], m.pairs[m.cursor+1:]...)
+	m.cursor = max(min(m.cursor, len(m.pairs)-1), 0)
+	return m
+}
+
+func (m KVEditorModel) updateEditing(msg tea.Msg) (KVEditorModel, tea.Cmd) {
+	if key, ok := msg.(tea.KeyPressMsg); ok {
 		// Any key clears the previous error so it doesn't linger.
 		m.errMsg = ""
 
 		switch {
-		case IsEnter(msg):
-			val := strings.TrimSpace(m.input.Value())
-			switch m.state {
-			case kvEditingKey:
-				if val != "" {
-					m.pairs[m.cursor].Key = val
-				}
-				m.state = kvBrowsing
-			case kvEditingVal:
-				m.pairs[m.cursor].Value = val
-				m.state = kvBrowsing
-			case kvAddingKey:
-				if val == "" {
-					m.state = kvBrowsing
-					return m, nil
-				}
-				m.pendingKey = val
-				m.state = kvAddingVal
-				m.input.SetValue("")
-				m.input.Placeholder = "value"
-				return m, textinput.Blink
-			case kvAddingVal:
-				m.pairs = append(m.pairs, kvPair{Key: m.pendingKey, Value: val})
-				m.cursor = len(m.pairs) - 1
-				m.pendingKey = ""
-				m.state = kvBrowsing
-			}
-			return m, nil
-
-		case IsEscape(msg):
+		case IsEnter(key):
+			return m.acceptInput()
+		case IsEscape(key):
 			m.pendingKey = ""
 			m.state = kvBrowsing
 			return m, nil
@@ -246,6 +212,34 @@ func (m KVEditorModel) updateEditing(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	m.input, cmd = m.input.Update(msg)
 	return m, cmd
+}
+
+// acceptInput applies the text input to the pair that the current state edits.
+func (m KVEditorModel) acceptInput() (KVEditorModel, tea.Cmd) {
+	val := strings.TrimSpace(m.input.Value())
+	switch m.state {
+	case kvEditingKey:
+		if val != "" {
+			m.pairs[m.cursor].Key = val
+		}
+	case kvEditingVal:
+		m.pairs[m.cursor].Value = val
+	case kvAddingKey:
+		if val != "" {
+			m.pendingKey = val
+			m.state = kvAddingVal
+			m.input.SetValue("")
+			m.input.Placeholder = "value"
+			return m, textinput.Blink
+		}
+	case kvAddingVal:
+		m.pairs = append(m.pairs, kvPair{Key: m.pendingKey, Value: val})
+		m.cursor = len(m.pairs) - 1
+		m.pendingKey = ""
+	case kvBrowsing:
+	}
+	m.state = kvBrowsing
+	return m, nil
 }
 
 func (m KVEditorModel) View() string {

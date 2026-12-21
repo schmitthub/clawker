@@ -17,8 +17,8 @@ func TestNoBubbleTeaImport(t *testing.T) {
 	require.NoError(t, err)
 
 	forbidden := []string{
-		`"github.com/charmbracelet/bubbletea"`,
-		`"github.com/charmbracelet/bubbles`,
+		`"charm.land/bubbletea/v2"`,
+		`"charm.land/bubbles/v2`,
 	}
 
 	for _, entry := range entries {
