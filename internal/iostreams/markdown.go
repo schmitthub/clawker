@@ -74,6 +74,11 @@ func compactMarkdownStyle(theme string, colorEnabled bool) ansi.StyleConfig {
 	cfg.H5.Prefix = ""
 	cfg.H6.Prefix = ""
 
+	// Block quote: a one-column bar. glamour wraps a quote for one indent
+	// column, so the default two-column "│ " token makes full lines overflow.
+	blockQuoteToken := "▌"
+	cfg.BlockQuote.IndentToken = &blockQuoteToken
+
 	// Inline code: the built-in style pads with a leading/trailing space and a
 	// background block, which renders as stray spaces around each `code` span.
 	// Drop the padding and background; the foreground color alone marks it.
